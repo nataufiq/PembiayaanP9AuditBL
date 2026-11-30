@@ -1,0 +1,141 @@
+/* =========================================================
+   _lib.js — perlengkapan bersama semua fungsi API
+   (file berawalan "_" tidak dijadikan endpoint oleh Vercel)
+   ---------------------------------------------------------
+   Environment variable yang dibutuhkan (Vercel → Settings → Environment Variables):
+   - DATABASE_URL    : otomatis terisi saat Neon dipasang dari Vercel Marketplace
+   - TOKEN_SECRET    : teks acak panjang untuk menandatangani token login
+   - ADMIN_PASSWORD  : kata sandi admin (Nur Achmad Taufiq)
+   - TUTOR_PIN       : PIN untuk beralih ke peran Tutor
+   ========================================================= */
+import { neon } from '@neondatabase/serverless';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+/** Galat dengan kode HTTP yang pesannya aman ditampilkan ke pengguna */
+export class HttpError extends Error { constructor(status, message){ super(message); this.status = status; } }
+
+/* ---------- Database ---------- */
+let _sql = null;
+export function db(){
+  if (globalThis.__PP_TEST_SQL__) return globalThis.__PP_TEST_SQL__;   // hanya untuk pengujian lokal
+  if (!_sql){
+    const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+    if (!url) throw new HttpError(500, 'DATABASE_URL belum diatur. Pasang Neon dari Vercel Marketplace.');
+    _sql = neon(url);
+  }
+  return _sql;
+}
+
+/** Buat tabel bila belum ada (dijalankan sekali per instance fungsi) */
+let _ready = null;
+export function ensureSchema(){
+  if (!_ready) _ready = (async () => {
+    const sql = db();
+    await sql`CREATE TABLE IF NOT EXISTS attempts (
+      id BIGSERIAL PRIMARY KEY, nim TEXT NOT NULL, tm TEXT NOT NULL, pkg INT NOT NULL,
+      score INT NOT NULL, raw REAL NOT NULL, acc REAL NOT NULL, spd REAL NOT NULL,
+      correct INT NOT NULL, n INT NOT NULL, time_s REAL NOT NULL, tutor BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+    await sql`CREATE INDEX IF NOT EXISTS attempts_tm_idx ON attempts (tm, pkg)`;
+    await sql`CREATE TABLE IF NOT EXISTS progress (
+      nim TEXT NOT NULL, tm TEXT NOT NULL, slide INT NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY (nim, tm))`;
+    await sql`CREATE TABLE IF NOT EXISTS aktivitas (
+      id BIGSERIAL PRIMARY KEY, nim TEXT NOT NULL, tm INT NOT NULL, ket TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ)`;
+  })().catch(e => { _ready = null; throw e; });
+  return _ready;
+}
+
+/* ---------- Daftar mahasiswa (dibaca dari data/mahasiswa.js) ---------- */
+let _cfg = null;
+export function config(){
+  if (!_cfg){
+    const file = path.join(process.cwd(), 'data', 'mahasiswa.js');
+    const ctx = { window: {} };
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), ctx, { timeout: 500 });
+    const roster = ctx.window.PP_MAHASISWA || [];
+    _cfg = { roster, adminNim: String(ctx.window.PP_ADMIN_NIM || ''), byNim: new Map(roster.map(m => [m.nim, m])) };
+  }
+  return _cfg;
+}
+
+/* ---------- Token login (HMAC-SHA256, berlaku 30 hari) ---------- */
+const b64u = s => Buffer.from(s).toString('base64url');
+function secret(){
+  const s = process.env.TOKEN_SECRET;
+  if (!s || s.length < 16) throw new HttpError(500, 'TOKEN_SECRET belum diatur (minimal 16 karakter).');
+  return s;
+}
+const sigOf = body => crypto.createHmac('sha256', secret()).update(body).digest('base64url');
+export function signToken(payload){
+  const body = b64u(JSON.stringify({ ...payload, exp: Date.now() + 30 * 864e5 }));
+  return body + '.' + sigOf(body);
+}
+export function readToken(req){
+  const h = req.headers?.authorization || '';
+  const tok = h.startsWith('Bearer ') ? h.slice(7) : '';
+  if (!tok.includes('.')) return null;
+  const [body, sig] = tok.split('.');
+  const good = sigOf(body);
+  if (sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return null;
+  try {
+    const p = JSON.parse(Buffer.from(body, 'base64url').toString());
+    if (!p.exp || p.exp < Date.now() || !config().byNim.has(p.nim)) return null;
+    return p;
+  } catch { return null; }
+}
+/** Bandingkan dua teks tanpa membocorkan panjang/isi lewat waktu proses */
+export function safeEqual(a, b){
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+/* ---------- Pembungkus handler ---------- */
+function send(res, status, data){
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(JSON.stringify(data));
+}
+async function readBody(req){
+  if (req.body !== undefined) return typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  const chunks = []; for await (const c of req) chunks.push(c);
+  const raw = Buffer.concat(chunks).toString(); return raw ? JSON.parse(raw) : {};
+}
+/**
+ * route({ GET: fn, POST: fn, ... }) → handler Vercel.
+ * Setiap fn menerima { req, body, user, query } dan mengembalikan objek JSON.
+ * Pilihan `auth: true` mewajibkan token login.
+ */
+export function route(methods, { auth = false } = {}){
+  return async (req, res) => {
+    try {
+      const fn = methods[req.method];
+      if (!fn) throw new HttpError(405, 'Metode tidak didukung.');
+      await ensureSchema();
+      const user = readToken(req);
+      if (auth && !user) throw new HttpError(401, 'Sesi berakhir. Silakan masuk lagi.');
+      let body = {};
+      if (req.method !== 'GET' && req.method !== 'HEAD'){
+        try { body = await readBody(req); } catch { throw new HttpError(400, 'Format data tidak valid.'); }
+      }
+      const query = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
+      send(res, 200, await fn({ req, body, user, query }));
+    } catch (e) {
+      if (e instanceof HttpError) return send(res, e.status, { error: e.message });
+      console.error(e);
+      send(res, 500, { error: 'Terjadi kesalahan di server.' });
+    }
+  };
+}
+
+/* ---------- Validasi kecil ---------- */
+export const isTm = v => typeof v === 'string' && /^tm(0[1-9]|1[0-4])$/.test(v);
+export const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+export function need(cond, msg){ if (!cond) throw new HttpError(400, msg); }
+export function nameOf(nim){ return config().byNim.get(nim)?.nama || nim; }

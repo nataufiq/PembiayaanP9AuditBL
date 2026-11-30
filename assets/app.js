@@ -25,8 +25,9 @@ const PKGS = [
 const NPKG = PKGS.length;
 const Q_TIME = 120;            // detik per soal
 const W_ACC = 90, W_SPD = 10;  // bobot akurasi & kecepatan
-const KEY = {user:'ppl.user',attempts:'ppl.attempts',notif:'ppl.notif.',learn:'ppl.learn.',role:'ppl.role',seen:'ppl.seenTm.'};
-const PIN_TUTOR = String(window.PP_PIN_TUTOR||'');
+const KEY = {user:'ppl.user',token:'ppl.token',pending:'ppl.pending',attempts:'ppl.attempts',notif:'ppl.notif.',learn:'ppl.learn.',role:'ppl.role',seen:'ppl.seenTm.'};
+/* Admin: satu-satunya akun yang merekam poin aktivitas; masuk dengan kata sandi (dicek di server) */
+const ADMIN_NIM = String(window.PP_ADMIN_NIM||'');
 const ROSTER = (window.PP_MAHASISWA||[]);
 const KELAS = window.PP_KELAS||'';
 const LETTERS = 'ABCDEF';
@@ -97,6 +98,9 @@ const ICONS = {
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   download:'<path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M5 19.5h14"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  pencil:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  trash:'<path d="M4.5 7h15M10 11v6M14 11v6"/><path d="M6 7l1 12.5h10L18 7M9 7V4.5h6V7"/>',
   spark:'<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>'
 };
 const icon = (k,cls='') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]||ICONS.doc}</svg>`;
@@ -138,11 +142,67 @@ const relTime = t => {const d=(Date.now()-t)/1000; if(d<60)return'baru saja'; if
 const tmLabel = t => 'Pertemuan '+t.no;
 const tierLabel = t => t.title;
 
+/* ---------- F2. API & DATA BERSAMA ----------
+   Mode ONLINE  : website dibuka dari Vercel dan /api/health menjawab → semua data
+                  (nilai, progres baca, aktivitas) disimpan di database Neon.
+   Mode OFFLINE : dibuka sebagai file atau dari hosting tanpa API → latihan tetap
+                  jalan, data disimpan di browser (localStorage).                */
+const API = {
+  online:false,
+  token:store.get(KEY.token,null),
+  /** Panggil endpoint; melempar Error berisi pesan dari server bila gagal */
+  async call(path,{method='GET',body}={}){
+    const res=await fetch('api/'+path,{method,headers:{'Content-Type':'application/json',...(this.token?{Authorization:'Bearer '+this.token}:{})},body:body?JSON.stringify(body):undefined});
+    let data={}; try{ data=await res.json() }catch(e){}
+    if(!res.ok){ const err=new Error(data.error||('Gagal menghubungi server ('+res.status+')')); err.status=res.status; throw err; }
+    return data;
+  },
+  /** Cek apakah API tersedia (hanya bila dibuka lewat http/https) */
+  async detect(){
+    if(!/^https?:$/.test(location.protocol)) return this.online=false;
+    try{ const ctl=new AbortController(); setTimeout(()=>ctl.abort(),6000);
+      const r=await fetch('api/health',{signal:ctl.signal,cache:'no-store'}); this.online=r.ok&&(await r.json()).ok===true;
+    }catch(e){ this.online=false }
+    return this.online;
+  },
+  setToken(t){ this.token=t; store.set(KEY.token,t) }
+};
+/** Salinan data server di memori; diisi oleh sync() */
+const REMOTE = {attempts:[], progress:[], akt:[], last:0, loaded:false};
+/** Ambil ulang data dari server (dibatasi tiap 10 detik kecuali dipaksa) */
+async function sync(force){
+  if(!API.online||!API.token) return;
+  if(!force&&REMOTE.loaded&&Date.now()-REMOTE.last<10000) return;
+  await flushPending();
+  const [a,p,k]=await Promise.all([API.call('attempts'),API.call('progress'),API.call('aktivitas')]);
+  REMOTE.attempts=a.items; REMOTE.progress=p.items; REMOTE.akt=k.items; REMOTE.last=Date.now(); REMOTE.loaded=true;
+}
+/** Hasil paket yang gagal terkirim disimpan dulu, lalu dikirim ulang saat sync */
+async function flushPending(){
+  const q=store.get(KEY.pending,[]); if(!q.length) return;
+  const left=[];
+  for(const att of q){ try{ await API.call('attempts',{method:'POST',body:att}) }catch(e){ if(e.status!==400) left.push(att) } }
+  store.set(KEY.pending,left);
+  if(q.length>left.length) pushNotif(`${q.length-left.length} hasil paket yang tertunda berhasil disimpan ke server.`,'info');
+}
+/** Tangani sesi kedaluwarsa: kembali ke halaman masuk */
+function handleApiError(e,ctx){
+  if(e&&e.status===401){ forceRelogin('Sesi berakhir. Silakan masuk lagi.'); return true }
+  toast((ctx?ctx+': ':'')+(e&&e.message||'Gagal terhubung ke server.'));
+  return false;
+}
+/** Pesan singkat di pojok layar */
+function toast(msg){
+  let t=$('#toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.className='toast'; t.setAttribute('role','status'); document.body.appendChild(t) }
+  t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),4200);
+}
+
 /* ---------- G. STATE ---------- */
 let saved=store.get(KEY.user,null);
 if(saved && !ROSTER.some(m=>m.nim===saved.nim)) saved=null; // peserta sudah tidak terdaftar
 const S = { user:saved, role:saved?store.get(KEY.role,'mahasiswa'):'mahasiswa', tab:'home', view:{name:'home'}, quiz:null, board:{mode:'all',tm:(READY[0]||TMS[0]||{}).id,pkg:0}, lastAttempt:null, reader:null };
 const userKey = () => S.user.nim;
+const isAdmin = () => !!(S.user && S.user.admin && S.user.nim===ADMIN_NIM && API.online);
 
 /* ---------- H. PENILAIAN ----------
    Nilai = 90 × (benar / jumlah soal) + 10 × rata-rata poin kecepatan
@@ -182,7 +242,7 @@ function tickClock(){
 
 /* ---------- K. DATA HASIL & LEADERBOARD ---------- */
 /* Percobaan dalam peran Tutor ditandai `tutor:true` dan tidak ikut leaderboard kelas */
-const allAttempts = () => store.get(KEY.attempts,[]).filter(a=>tmById(a.tm));
+const allAttempts = () => (API.online?REMOTE.attempts:store.get(KEY.attempts,[])).filter(a=>tmById(a.tm));
 const attempts = () => allAttempts().filter(a=>!a.tutor);
 const myAttempts = () => allAttempts().filter(a=>a.user.key===userKey());
 function bestFor(list,tm,pkg){ const f=list.filter(a=>a.tm===tm&&a.pkg===pkg); return f.length?f.reduce((b,a)=>a.raw>b.raw?a:b):null }
@@ -217,12 +277,13 @@ function profileHTML(){
   const avg=mine.length?mine.reduce((s,a)=>s+a.raw,0)/mine.length:0, best=mine.length?Math.max(...mine.map(a=>a.score)):0, t=mine.length?tierOf(best):null;
   return `<article class="profile" aria-label="Profil mahasiswa">
     <div class="profile-top"><span class="avatar">${esc(initials(u.nama))}</span>
-      <div style="min-width:0"><p class="profile-name">${esc(u.nama)}</p><p class="profile-sub">${esc(u.nim)}${KELAS?' · '+esc(KELAS):''}</p></div></div>
+      <div style="min-width:0"><p class="profile-name">${esc(u.nama)}</p><p class="profile-sub">${isAdmin()?'<span class="admin-badge">Admin</span> ':''}${esc(u.nim)}${KELAS?' · '+esc(KELAS):''}</p></div></div>
     <div class="profile-stats">
       <div class="pstat"><b>${mine.length}</b><span>Percobaan</span></div>
       <div class="pstat"><b>${mine.length?Math.round(avg):'–'}</b><span>Rata-rata</span></div>
       <div class="pstat"><b>${mine.length?best:'–'}</b><span>Terbaik</span></div>
     </div>
+    <p class="conn ${API.online?'on':''}" title="${API.online?'Data tersimpan di database dan sama di semua perangkat':'Data hanya tersimpan di browser ini'}"><i></i>${API.online?'Online · tersimpan di database':'Offline · tersimpan di browser ini'}</p>
     <div class="role-switch" role="group" aria-label="Peran">
       <button type="button" data-role="mahasiswa" aria-pressed="${S.role==='mahasiswa'}">Mahasiswa</button>
       <button type="button" data-role="tutor" aria-pressed="${S.role==='tutor'}">Tutor</button>
@@ -238,7 +299,11 @@ function renderRoleNav(){ $$('[data-role-only]').forEach(b=>b.hidden=b.dataset.r
 function switchRole(role){
   if(role===S.role) return;
   if(S.quiz&&!leaveQuizOk()) return;
-  if(role==='tutor'&&PIN_TUTOR){ const d=$('#pinDlg'); $('#pinIn').value=''; $('#pinErr').textContent=''; d.showModal(); setTimeout(()=>$('#pinIn').focus(),30); return; }
+  if(role==='tutor'){
+    if(!API.online){ toast('Mode Tutor hanya tersedia di versi online (Vercel).'); return; }
+    const d=$('#pinDlg'); $('#pinIn').value=''; $('#pinErr').textContent=''; d.showModal(); setTimeout(()=>$('#pinIn').focus(),30); return;
+  }
+  if(API.online) API.call('role',{method:'POST',body:{role:'mahasiswa'}}).then(r=>API.setToken(r.token)).catch(e=>handleApiError(e));
   applyRole(role);
 }
 function applyRole(role){
@@ -346,7 +411,7 @@ function rekapRows(){
   return ROSTER.map(m=>{
     const list=attempts().filter(a=>a.user.key===m.nim);
     const per=READY.map(t=>{const u=tmScores(t.id).find(x=>x.user.key===m.nim); return u?{raw:u.raw,count:u.count}:null});
-    const prog=store.get(KEY.learn+m.nim,{});
+    const prog=progressOf(m.nim);
     const read=READY.reduce((s,t)=>s+Math.min((t.materi||[]).length,(prog[t.id]??-1)+1),0);
     const vals=per.filter(Boolean).map(x=>x.raw);
     return {m,per,tries:list.length,pk:per.reduce((s,x)=>s+(x?x.count:0),0),read,avg:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,last:list.length?Math.max(...list.map(a=>a.date)):null};
@@ -363,7 +428,7 @@ function viewRekap(){
   <header class="page-head"><div>
     <p class="eyebrow">Mode Tutor · Kelas ${esc(KELAS)}</p>
     <h1>Rekap kelas</h1>
-    <p class="lead">Nilai setiap mahasiswa per pertemuan (rata-rata nilai terbaik tiap paket). Data berasal dari pengerjaan di browser perangkat ini.</p>
+    <p class="lead">Nilai setiap mahasiswa per pertemuan (rata-rata nilai terbaik tiap paket). ${API.online?'Data diambil langsung dari database kelas.':'Mode offline: hanya memuat pengerjaan di browser perangkat ini.'}</p>
   </div><button class="btn btn-ghost" data-act="csv">${icon('download')}Unduh CSV</button></header>
   <section class="kpis" aria-label="Ringkasan kelas">
     <div class="kpi">${ringSVG(ROSTER.length?active.length/ROSTER.length:0)}<div><b>${active.length}/${ROSTER.length}</b><span>Mahasiswa aktif</span></div></div>
@@ -517,7 +582,12 @@ function finishQuiz(){
   const Q=S.quiz, s=scoreOf(Q.answers,Q.qs.length), c=tmById(Q.tm);
   const att={id:Date.now(),user:{key:userKey(),name:S.user.nama,nim:S.user.nim},tm:Q.tm,pkg:Q.pkg,
     score:s.score,raw:s.raw,acc:s.acc,spd:s.spd,correct:s.correct,n:Q.qs.length,time:Q.answers.reduce((x,a)=>x+a.time,0),date:Date.now(),tutor:S.role==='tutor'};
-  const all=store.get(KEY.attempts,[]); all.push(att); store.set(KEY.attempts,all);
+  if(API.online){
+    // Tampil langsung (optimistis), lalu kirim ke server; bila gagal, antrekan
+    REMOTE.attempts.push(att);
+    API.call('attempts',{method:'POST',body:att}).then(r=>{ Object.assign(att,r.item) })
+      .catch(e=>{ if(e.status===401) return handleApiError(e); const q=store.get(KEY.pending,[]); q.push(att); store.set(KEY.pending,q); toast('Hasil belum tersimpan ke server. Akan dicoba lagi otomatis.') });
+  } else { const all=store.get(KEY.attempts,[]); all.push(att); store.set(KEY.attempts,all); }
   const t=tierOf(att.score);
   pushNotif(`Kamu menyelesaikan ${tmLabel(c)} · ${PKGS[Q.pkg].name} dengan nilai ${att.score} (${tierLabel(t)}).`,'play');
   const rank=boardPkg(Q.tm,Q.pkg).findIndex(r=>r.user.key===att.user.key)+1;
@@ -617,7 +687,7 @@ function viewBoard(){
   </table></div>`:`
   <div class="empty">${icon('trophy')}<p>Belum ada pengerjaan untuk <b>${esc(scope)}</b>.</p>
     ${READY.length?`<button class="btn btn-primary" data-start="${B.mode==='all'?READY[0].id:B.tm}:${B.mode==='pkg'?B.pkg:0}">${icon('play')}Jadi yang pertama</button>`:''}</div>`}
-  <p class="board-note">Leaderboard memuat ${rows.length} dari ${ROSTER.length} mahasiswa kelas ${esc(KELAS)} yang mengerjakan di browser ini.</p>`);
+  <p class="board-note">Leaderboard memuat ${rows.length} dari ${ROSTER.length} mahasiswa kelas ${esc(KELAS)} yang ${API.online?'sudah mengerjakan':'mengerjakan di browser ini'}.</p>`);
 }
 
 /* M6. Ringkasan materi */
@@ -632,8 +702,20 @@ function figHTML(f){
   return '';
 }
 const learnKey=()=>KEY.learn+userKey();
-const learnGet=()=>store.get(learnKey(),{});
-function learnMark(tm,i){ const p=learnGet(); p[tm]=Math.max(p[tm]??-1,i); store.set(learnKey(),p) }
+/** Progres baca seorang mahasiswa: {tm01: indeks bahasan terakhir, ...} */
+function progressOf(nim){
+  if(!API.online) return store.get(KEY.learn+nim,{});
+  const o={}; REMOTE.progress.filter(r=>r.nim===nim).forEach(r=>o[r.tm]=r.slide); return o;
+}
+const learnGet=()=>progressOf(userKey());
+function learnMark(tm,i){
+  const cur=learnGet()[tm]??-1; if(i<=cur) return;
+  if(API.online){
+    const row=REMOTE.progress.find(r=>r.nim===userKey()&&r.tm===tm);
+    if(row) row.slide=i; else REMOTE.progress.push({nim:userKey(),tm,slide:i});
+    API.call('progress',{method:'POST',body:{tm,slide:i}}).catch(e=>{ if(e.status===401) handleApiError(e) });
+  } else { const p=store.get(learnKey(),{}); p[tm]=i; store.set(learnKey(),p) }
+}
 function viewLearn(){
   S.reader=null; setCrumb('<b>Ringkasan Materi</b>');
   const prog=learnGet();
@@ -683,6 +765,131 @@ function gotoSlide(i){
 }
 function stepReader(d){ if(S.reader) gotoSlide(S.reader.i+d) }
 
+/* M7. AKTIVITAS — poin keaktifan per pertemuan (1 aktivitas = 1 poin)
+   ---------------------------------------------------------
+   • Data disimpan di database (tabel `aktivitas`) lewat /api/aktivitas.
+   • Semua mahasiswa melihat leaderboard; hanya admin yang bisa rekam/ubah/hapus
+     (diperiksa juga di server).
+   • Mode offline: leaderboard aktivitas tidak tersedia.
+   --------------------------------------------------------- */
+const AKT_POIN = 1; // setiap aktivitas, apa pun jenisnya, bernilai 1 poin
+S.akt = {tm:'all', edit:null, busy:false};
+const aktData = () => API.online ? REMOTE.akt : [];
+const aktName = nim => (ROSTER.find(m=>m.nim===nim)||{nama:nim}).nama;
+const fmtPoin = x => (x>0?'+':'')+x.toLocaleString('id-ID');
+
+/** Rekap per mahasiswa: total & rincian per pertemuan */
+function aktBoard(tmFilter){
+  const by={};
+  aktData().filter(r=>tmFilter==='all'||String(r.tm)===String(tmFilter)).forEach(r=>{
+    const u=by[r.nim]||(by[r.nim]={nim:r.nim,nama:aktName(r.nim),total:0,per:{},items:[],last:0});
+    u.total+=AKT_POIN; u.per[r.tm]=(u.per[r.tm]||0)+AKT_POIN; u.items.push(r); u.last=Math.max(u.last,r.t||0);
+  });
+  return Object.values(by).sort((a,b)=>b.total-a.total||a.nama.localeCompare(b.nama,'id'));
+}
+
+function aktFormHTML(){
+  const ed=S.akt.edit?aktData().find(r=>r.id===S.akt.edit):null;
+  const tms=(window.PP_JADWAL||[]).map(j=>{const t=tmById('tm'+String(j.no).padStart(2,'0')); return {no:j.no,judul:t&&t.ready?t.judul:(j.judul||'')}});
+  const defTm=ed?ed.tm:(S.akt.tm!=='all'?+S.akt.tm:(READY.length?Math.max(...READY.map(t=>t.no)):1));
+  return `<form class="panel akt-form" id="aktForm" autocomplete="off">
+    <div class="panel-head"><h3>${ed?'Ubah rekaman':'Rekam aktivitas'}</h3><span>${ed?'Mengubah rekaman '+esc(aktName(ed.nim)):'Setiap aktivitas = 1 poin'}</span></div>
+    <div class="akt-grid">
+      <div class="field"><label for="aktNim">Nama mahasiswa</label>
+        <select id="aktNim" required><option value="">Pilih mahasiswa…</option>${ROSTER.slice().sort((a,b)=>a.nama.localeCompare(b.nama,'id')).map(m=>`<option value="${esc(m.nim)}" ${ed&&ed.nim===m.nim?'selected':''}>${esc(m.nama)}</option>`).join('')}</select></div>
+      <div class="field"><label for="aktTm">Pertemuan</label>
+        <select id="aktTm" required>${tms.map(t=>`<option value="${t.no}" ${t.no===defTm?'selected':''}>Pertemuan ${t.no}${t.judul?' · '+esc(t.judul):''}</option>`).join('')}</select></div>
+      <div class="field akt-ket"><label for="aktKet">Keterangan <span class="opt-lbl">(opsional)</span></label>
+        <input id="aktKet" maxlength="120" value="${ed?esc(ed.ket||''):''}" placeholder="mis. Menjawab pertanyaan dosen"></div>
+    </div>
+    <p class="field-err" id="aktErr" role="alert"></p>
+    <div class="akt-actions">
+      ${ed?`<button class="btn btn-ghost" type="button" data-act="akt-cancel">Batal</button>`:''}
+      <button class="btn btn-primary" type="submit">${icon(ed?'check':'plus')}${ed?'Simpan perubahan':'Rekam +1 poin'}</button>
+    </div>
+  </form>`;
+}
+function viewAkt(){
+  setCrumb('<b>Aktivitas</b>');
+  const all=aktData(), tmsWith=[...new Set(all.map(r=>r.tm))].sort((a,b)=>a-b);
+  if(S.akt.tm!=='all'&&!tmsWith.includes(+S.akt.tm)) S.akt.tm='all';
+  const f=S.akt.tm, rows=aktBoard(f), me=userKey(), cols=f==='all'?tmsWith:[+f];
+  const top=rows.slice(0,3), podOrder=[1,0,2].filter(i=>top[i]);
+  const totalPts=rows.reduce((s,r)=>s+r.total,0);
+  const hist=all.filter(r=>f==='all'||String(r.tm)===String(f)).slice().sort((a,b)=>(b.t||0)-(a.t||0));
+  mount(`
+  <header class="page-head"><div>
+    <p class="eyebrow">Poin Aktivitas · Kelas ${esc(KELAS)}${isAdmin()?' · Admin':''}</p>
+    <h1>Leaderboard aktivitas</h1>
+    <p class="lead">Setiap aktivitas di kelas, apa pun jenisnya, bernilai 1 poin dan direkam per pertemuan. Ketuk nama untuk melihat rincian aktivitasnya.</p>
+  </div></header>
+  ${!API.online?`<div class="akt-status info">${icon('info')}<div><b>Leaderboard aktivitas tersedia di versi online.</b><p>Buka website lewat alamat Vercel agar data aktivitas dari database bisa ditampilkan.</p></div></div>`:''}
+  ${isAdmin()?aktFormHTML():''}
+  ${tmsWith.length?`<div class="filters"><div class="chips" role="group" aria-label="Pertemuan">
+    <button class="fchip nodot" data-akt-tm="all" aria-pressed="${f==='all'}">Semua pertemuan</button>
+    ${tmsWith.map(n=>`<button class="fchip nodot" data-akt-tm="${n}" aria-pressed="${String(f)===String(n)}">TM ${n}</button>`).join('')}
+  </div></div>`:''}
+  ${rows.length?`
+  <section class="podium" aria-label="Tiga besar aktivitas">${podOrder.map(i=>{const r=top[i];return `
+    <div class="pod ${i===0?'p1':''}" style="animation-delay:${i*80}ms">
+      <span class="pod-rank">#${i+1}</span><span class="avatar">${esc(initials(r.nama))}</span>
+      <span class="pod-name">${esc(r.nama)}</span><span class="pod-score">${r.total.toLocaleString('id-ID')}</span>
+      <span class="chip">poin</span></div>`}).join('')}</section>
+  <div class="table-wrap"><table class="akt-table">
+    <thead><tr><th>#</th><th>Mahasiswa</th>${cols.map(n=>`<th class="c tmcol">TM ${n}</th>`).join('')}<th class="c">Total</th></tr></thead>
+    <tbody>${rows.map((r,i)=>`
+      <tr class="${r.nim===me?'me':''}"><td class="rank">${i+1}</td>
+        <td><button class="akt-who" data-akt-row="${esc(r.nim)}" aria-expanded="false"><span class="avatar">${esc(initials(r.nama))}</span><span>${esc(r.nama)}${r.nim===me?' <span class="chip" style="height:20px;font-size:11px">Kamu</span>':''}<small>Terakhir ${r.last?fmtDate(r.last):'–'}</small></span>${icon('arrow','akt-caret')}</button></td>
+        ${cols.map(n=>`<td class="c tmcol">${r.per[n]!=null?`<span class="pts-pill">${r.per[n].toLocaleString('id-ID')}</span>`:'<span class="muted">–</span>'}</td>`).join('')}
+        <td class="c score-cell">${r.total.toLocaleString('id-ID')}</td></tr>
+      <tr class="akt-detail" data-akt-detail="${esc(r.nim)}" hidden><td></td><td colspan="${cols.length+2}">
+        ${cols.filter(n=>r.per[n]!=null).map(n=>`<div class="akt-tmblock"><p class="akt-tmhead"><b>Pertemuan ${n}</b><span>${r.per[n].toLocaleString('id-ID')} poin</span></p><ul>${r.items.filter(x=>x.tm===n).sort((a,b)=>(a.t||0)-(b.t||0)).map(x=>`<li><span class="pts-pill">+1</span><span>${esc(x.ket||'Aktivitas kelas')}</span><time>${x.t?fmtDate(x.t):''}</time></li>`).join('')}</ul></div>`).join('')}
+      </td></tr>`).join('')}</tbody>
+  </table></div>
+  <p class="board-note">${rows.length} dari ${ROSTER.length} mahasiswa memiliki poin · total ${totalPts.toLocaleString('id-ID')} poin · data langsung dari database.</p>`
+  :(API.online?`<div class="empty">${icon('spark')}<p>${isAdmin()?'Belum ada rekaman. Mulai rekam poin lewat formulir di atas.':'Belum ada poin aktivitas yang direkam.'}</p></div>`:'')}
+  ${isAdmin()&&hist.length?`<section class="panel" style="margin-top:22px">
+    <div class="panel-head"><h3>Riwayat rekaman</h3><span>${hist.length} rekaman${f!=='all'?' · TM '+f:''}</span></div>
+    <div class="table-wrap" style="box-shadow:none"><table>
+      <thead><tr><th>Waktu</th><th>Mahasiswa</th><th class="c">TM</th><th class="c">Poin</th><th>Keterangan</th><th class="c">Aksi</th></tr></thead>
+      <tbody>${hist.map(x=>`<tr class="${S.akt.edit===x.id?'me':''}"><td>${x.t?fmtDate(x.t):'–'}</td><td>${esc(aktName(x.nim))}</td><td class="c">${x.tm}</td><td class="c"><span class="pts-pill">+1</span></td><td>${esc(x.ket||'–')}</td>
+        <td class="c"><div class="row-act"><button class="icon-btn" data-akt-edit="${x.id}" aria-label="Ubah rekaman ${esc(aktName(x.nim))}">${icon('pencil')}</button><button class="icon-btn danger" data-akt-del="${x.id}" aria-label="Hapus rekaman ${esc(aktName(x.nim))}">${icon('trash')}</button></div></td></tr>`).join('')}</tbody>
+    </table></div></section>`:''}`);
+}
+/** Simpan dari formulir: tambah baru (POST) atau perbarui rekaman yang sedang diubah (PUT) */
+async function aktSubmit(){
+  if(!isAdmin()||S.akt.busy) return;
+  const nim=$('#aktNim').value, tm=+$('#aktTm').value, ket=$('#aktKet').value.trim();
+  const err=m=>{$('#aktErr').textContent=m};
+  if(!nim) return err('Pilih nama mahasiswa.');
+  if(!(tm>=1&&tm<=14)) return err('Pilih pertemuan.');
+  S.akt.busy=true; const btn=$('#aktForm button[type=submit]'); btn.disabled=true; btn.classList.add('is-busy');
+  try{
+    if(S.akt.edit){
+      const r=await API.call('aktivitas',{method:'PUT',body:{id:S.akt.edit,nim,tm,ket}});
+      const i=REMOTE.akt.findIndex(x=>x.id===r.item.id); if(i>=0) REMOTE.akt[i]=r.item;
+      toast(`Rekaman ${aktName(nim)} diperbarui.`);
+    } else {
+      const r=await API.call('aktivitas',{method:'POST',body:{nim,tm,ket}});
+      REMOTE.akt.push(r.item);
+      toast(`+1 poin untuk ${aktName(nim)} · Pertemuan ${tm}.`);
+    }
+    S.akt.edit=null; S.akt.tm=String(tm); viewAkt();
+    const sel=$('#aktNim'); if(sel) sel.focus();
+  }catch(e){ if(!handleApiError(e)) err(e.message) }
+  finally{ S.akt.busy=false; const b2=$('#aktForm button[type=submit]'); if(b2){ b2.disabled=false; b2.classList.remove('is-busy') } }
+}
+async function aktDelete(id){
+  const r=REMOTE.akt.find(x=>x.id===id); if(!r) return;
+  if(!confirm(`Hapus 1 poin aktivitas ${aktName(r.nim)} (Pertemuan ${r.tm})${r.ket?' · '+r.ket:''}?`)) return;
+  try{
+    await API.call('aktivitas?id='+encodeURIComponent(id),{method:'DELETE'});
+    REMOTE.akt=REMOTE.akt.filter(x=>x.id!==id); if(S.akt.edit===id) S.akt.edit=null;
+    toast(`Rekaman ${aktName(r.nim)} dihapus.`); viewAkt();
+  }catch(e){ handleApiError(e) }
+}
+document.addEventListener('submit',e=>{ if(e.target.id==='aktForm'){ e.preventDefault(); aktSubmit(); } });
+
 /* ---------- N. ROUTING & EVENT ---------- */
 function leaveQuizOk(){
   if(!S.quiz) return true;
@@ -691,10 +898,19 @@ function leaveQuizOk(){
 }
 function setTab(tab){
   if(!leaveQuizOk()) return;
+  // Mode online: ambil data terbaru dulu untuk halaman yang memakai data kelas
+  if(API.online&&['home','board','rekap','akt'].includes(tab)&&(!REMOTE.loaded||Date.now()-REMOTE.last>10000)){
+    setNav(tab); mount(`<div class="loading">${icon('clock')}Memuat data kelas…</div>`);
+    sync().then(()=>{ renderProfile(); renderTab(tab) }).catch(e=>{ if(!handleApiError(e,'Gagal memuat data')) renderTab(tab) });
+    return;
+  }
+  renderTab(tab);
+}
+function renderTab(tab){
   setNav(tab); S.reader=null;
   if(tab==='rekap'&&S.role!=='tutor') tab='home';
   setNav(tab);
-  ({home:viewHome,learn:viewLearn,board:viewBoard,rekap:viewRekap})[tab]();
+  ({home:viewHome,learn:viewLearn,board:viewBoard,rekap:viewRekap,akt:viewAkt})[tab]();
 }
 document.addEventListener('click',e=>{
   const el=e.target.closest('button,[data-act]');
@@ -706,6 +922,11 @@ document.addEventListener('click',e=>{
   if(d.go==='landing') return showLanding();
   if(el.closest('#gate,#landing,#pinDlg')) return;
   if(d.role) return switchRole(d.role);
+  // Menu Aktivitas
+  if(d.aktTm){ S.akt.tm=d.aktTm; return viewAkt() }
+  if(d.aktRow){ const r=$(`[data-akt-detail="${d.aktRow}"]`); if(r){ r.hidden=!r.hidden; el.setAttribute('aria-expanded',!r.hidden) } return }
+  if(d.aktEdit&&isAdmin()){ S.akt.edit=d.aktEdit; viewAkt(); setTimeout(()=>{const f=$('#aktForm'); f&&f.scrollIntoView({behavior:'smooth',block:'center'})},50); return }
+  if(d.aktDel&&isAdmin()) return aktDelete(d.aktDel);
   if(d.tab) return setTab(d.tab);
   if(d.learn){ if(!leaveQuizOk()) return; setNav('learn'); return openReader(d.learn,+(d.li||0)) }
   if(d.lnav) return stepReader(+d.lnav);
@@ -724,8 +945,9 @@ document.addEventListener('click',e=>{
     case 'home': return viewHome();
     case 'quit': if(leaveQuizOk()) viewTm(S.view.tm||READY[0].id); return;
     case 'csv': return downloadCSV();
+    case 'akt-cancel': S.akt.edit=null; return viewAkt();
     case 'review': { const r=$('#review'); r.hidden=false; window.scrollTo({top:r.offsetTop-80,behavior:'smooth'}); return }
-    case 'logout': if(!leaveQuizOk()) return; store.set(KEY.user,null); store.set(KEY.role,'mahasiswa'); S.user=null; S.role='mahasiswa'; toggleNotif(false); return boot();
+    case 'logout': if(!leaveQuizOk()) return; return forceRelogin();
   }
 });
 document.addEventListener('keydown',e=>{
@@ -745,31 +967,56 @@ function setupGate(){
   const sel=$('#inName');
   sel.innerHTML='<option value="">Pilih namamu…</option>'+ROSTER.slice().sort((a,b)=>a.nama.localeCompare(b.nama,'id')).map(m=>`<option value="${esc(m.nim)}">${esc(m.nama)}</option>`).join('');
 }
-$('#gateForm').addEventListener('submit',e=>{
+/** Akun admin memakai kata sandi; akun lain memakai NIM */
+function syncGateField(){
+  const adm=$('#inName').value===ADMIN_NIM, inp=$('#inNim');
+  $('label[for=inNim]').textContent=adm?'Kata sandi admin':'NIM';
+  inp.type=adm?'password':'text'; inp.inputMode=adm?'text':'numeric';
+  inp.maxLength=adm?64:12; inp.placeholder=adm?'Kata sandi':'10 digit NIM';
+  $('#gateErr').textContent='';
+}
+$('#inName').addEventListener('change',()=>{ $('#inNim').value=''; syncGateField(); });
+$('#gateForm').addEventListener('submit',async e=>{
   e.preventDefault();
-  const pickNim=$('#inName').value, nim=$('#inNim').value.replace(/\D/g,'');
+  const pickNim=$('#inName').value, raw=$('#inNim').value, adm=pickNim===ADMIN_NIM;
   const err=m=>{$('#gateErr').textContent=m};
   if(!pickNim){ err('Pilih namamu dari daftar kelas.'); $('#inName').focus(); return }
-  if(!nim){ err('Masukkan NIM untuk konfirmasi.'); $('#inNim').focus(); return }
+  if(!raw){ err(adm?'Masukkan kata sandi admin.':'Masukkan NIM untuk konfirmasi.'); $('#inNim').focus(); return }
   const m=ROSTER.find(x=>x.nim===pickNim);
-  if(!m||m.nim!==nim){ err('NIM tidak cocok dengan nama yang dipilih.'); $('#inNim').focus(); return }
-  S.user={nim:m.nim,nama:m.nama}; store.set(KEY.user,S.user);
+  if(!m){ err('Nama tidak terdaftar.'); return }
+  const btn=$('#gateForm button[type=submit]');
+  if(API.online){
+    // Mode online: NIM / kata sandi diperiksa server, hasilnya token login
+    btn.disabled=true; err('');
+    try{ const r=await API.call('login',{method:'POST',body:{nim:m.nim,secret:raw}}); API.setToken(r.token); S.user=r.user; }
+    catch(e2){ err(e2.message); $('#inNim').select(); return }
+    finally{ btn.disabled=false }
+  } else {
+    if(adm){ err('Akun admin hanya bisa masuk di versi online (Vercel).'); return }
+    if(m.nim!==raw.replace(/\D/g,'')){ err('NIM tidak cocok dengan nama yang dipilih.'); $('#inNim').focus(); return }
+    S.user={nim:m.nim,nama:m.nama,admin:false};
+  }
+  store.set(KEY.user,S.user); S.role='mahasiswa'; store.set(KEY.role,'mahasiswa');
   if(!getNotifs().length) pushNotifSilent(`Selamat datang, ${m.nama.split(' ')[0]}! Pilih pertemuan di menu Latihan Soal untuk memulai.`);
   boot();
 });
 function pushNotifSilent(text){ const list=getNotifs(); list.unshift({text,type:'info',t:Date.now(),read:false}); store.set(notifKey(),list) }
 
 /* ---------- O2. DIALOG PIN TUTOR ---------- */
-$('#pinForm').addEventListener('submit',e=>{
+$('#pinForm').addEventListener('submit',async e=>{
   e.preventDefault();
-  if($('#pinIn').value.trim()!==PIN_TUTOR){ $('#pinErr').textContent='PIN tidak sesuai.'; $('#pinIn').select(); return; }
-  $('#pinDlg').close(); applyRole('tutor');
+  const btn=$('#pinForm button[type=submit]'); btn.disabled=true;
+  try{
+    const r=await API.call('role',{method:'POST',body:{role:'tutor',pin:$('#pinIn').value.trim()}});
+    API.setToken(r.token); await sync(true); $('#pinDlg').close(); applyRole('tutor');
+  }catch(err){ if(err.status===401&&/Sesi/.test(err.message)){ $('#pinDlg').close(); return handleApiError(err) } $('#pinErr').textContent=err.message; $('#pinIn').select(); }
+  finally{ btn.disabled=false }
 });
 $('#pinCancel').addEventListener('click',()=>$('#pinDlg').close());
 
 /* ---------- O3. HALAMAN DEPAN ⇄ GERBANG ---------- */
 function showLanding(){ $('#app').hidden=true; $('#gate').hidden=true; $('#landing').hidden=false; window.scrollTo(0,0); window.dispatchEvent(new Event('scroll')); }
-function showGate(){ $('#landing').hidden=true; $('#app').hidden=true; $('#gate').hidden=false; setupGate(); $('#inNim').value=''; $('#gateErr').textContent=''; window.scrollTo(0,0); setTimeout(()=>$('#inName').focus(),60); }
+function showGate(){ $('#landing').hidden=true; $('#app').hidden=true; $('#gate').hidden=false; setupGate(); syncGateField(); $('#inNim').value=''; $('#gateErr').textContent=''; window.scrollTo(0,0); setTimeout(()=>$('#inName').focus(),60); }
 
 /** Beri notifikasi bila ada pertemuan baru sejak kunjungan terakhir pengguna ini */
 function notifyNewTm(){
@@ -780,14 +1027,23 @@ function notifyNewTm(){
 
 /* ---------- P. BOOT ---------- */
 let clockId=null;
+/** Keluar: hapus sesi lalu kembali ke halaman depan / gerbang */
+function forceRelogin(msg){
+  stopTimer(); S.quiz=null; store.set(KEY.user,null); store.set(KEY.role,'mahasiswa'); API.setToken(null);
+  S.user=null; S.role='mahasiswa'; REMOTE.loaded=false; toggleNotif(false);
+  if(msg){ showGate(); $('#gateErr').textContent=msg } else boot();
+}
 function boot(){
   if(!S.user){ showLanding(); return; }
+  if(API.online&&!API.token){ forceRelogin('Silakan masuk lagi untuk menyambungkan akunmu ke database.'); return; }
+  if(!API.online&&S.user.admin){ S.user={...S.user,admin:false} }
   $('#gate').hidden=true; $('#landing').hidden=true; $('#app').hidden=false;
   notifyNewTm(); renderProfile(); renderBell();
   tickClock(); if(!clockId) clockId=setInterval(tickClock,1000);
   setTab('home');
 }
 function hydrateIcons(root=document){ $$('[data-icon]',root).forEach(el=>{el.outerHTML=icon(el.dataset.icon,el.className)}) }
-window.PPApp={buildQuiz,TMS}; // untuk pemeriksaan bank soal
-hydrateIcons(); boot();
+window.PPApp={buildQuiz,TMS,API}; // untuk pemeriksaan
+hydrateIcons();
+API.detect().then(()=>{ document.documentElement.dataset.mode=API.online?'online':'offline'; boot(); });
 })();

@@ -1,6 +1,10 @@
 {
   "cleanUrls": true,
+  "functions": {
+    "api/*.js": { "includeFiles": "data/mahasiswa.js", "maxDuration": 10 }
+  },
   "headers": [
-    { "source": "/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+    { "source": "/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    { "source": "/api/(.*)", "headers": [{ "key": "Cache-Control", "value": "no-store" }] }
   ]
 }

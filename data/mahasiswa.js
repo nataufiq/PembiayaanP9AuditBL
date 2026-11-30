@@ -27,7 +27,9 @@ window.PP_MAHASISWA = [
   {no:19, nim:"4213250142", nama:"Rival Toga Sitorus"}
 ];
 
-/* PIN untuk beralih ke peran Tutor (membuka menu Rekap Kelas).
-   Ganti sebelum website dibagikan. Catatan: PIN ini hanya pengaman
-   ringan di sisi browser, bukan sistem keamanan sungguhan. */
-window.PP_PIN_TUTOR = "2026";
+
+/* ADMIN — satu-satunya akun yang dapat merekam, mengubah, dan menghapus
+   poin aktivitas. Akun ini masuk memakai KATA SANDI, bukan NIM.
+   Kata sandi admin dan PIN Tutor TIDAK ditulis di sini; keduanya disimpan
+   sebagai environment variable di Vercel (ADMIN_PASSWORD dan TUTOR_PIN). */
+window.PP_ADMIN_NIM = "4213250150";   // Nur Achmad Taufiq
