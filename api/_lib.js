@@ -46,6 +46,8 @@ export function ensureSchema(){
     await sql`CREATE TABLE IF NOT EXISTS aktivitas (
       id BIGSERIAL PRIMARY KEY, nim TEXT NOT NULL, tm INT NOT NULL, ket TEXT NOT NULL DEFAULT '',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ)`;
+    // Kolom poin (jumlah poin per rekaman). Rekaman lama otomatis bernilai 1.
+    await sql`ALTER TABLE aktivitas ADD COLUMN IF NOT EXISTS poin INT NOT NULL DEFAULT 1`;
   })().catch(e => { _ready = null; throw e; });
   return _ready;
 }

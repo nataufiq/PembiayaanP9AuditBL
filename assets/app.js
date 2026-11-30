@@ -765,14 +765,13 @@ function gotoSlide(i){
 }
 function stepReader(d){ if(S.reader) gotoSlide(S.reader.i+d) }
 
-/* M7. AKTIVITAS — poin keaktifan per pertemuan (1 aktivitas = 1 poin)
+/* M7. AKTIVITAS — poin keaktifan per pertemuan (satu rekaman bisa berisi beberapa poin)
    ---------------------------------------------------------
    • Data disimpan di database (tabel `aktivitas`) lewat /api/aktivitas.
    • Semua mahasiswa melihat leaderboard; hanya admin yang bisa rekam/ubah/hapus
      (diperiksa juga di server).
    • Mode offline: leaderboard aktivitas tidak tersedia.
    --------------------------------------------------------- */
-const AKT_POIN = 1; // setiap aktivitas, apa pun jenisnya, bernilai 1 poin
 S.akt = {tm:'all', edit:null, busy:false};
 const aktData = () => API.online ? REMOTE.akt : [];
 const aktName = nim => (ROSTER.find(m=>m.nim===nim)||{nama:nim}).nama;
@@ -783,7 +782,7 @@ function aktBoard(tmFilter){
   const by={};
   aktData().filter(r=>tmFilter==='all'||String(r.tm)===String(tmFilter)).forEach(r=>{
     const u=by[r.nim]||(by[r.nim]={nim:r.nim,nama:aktName(r.nim),total:0,per:{},items:[],last:0});
-    u.total+=AKT_POIN; u.per[r.tm]=(u.per[r.tm]||0)+AKT_POIN; u.items.push(r); u.last=Math.max(u.last,r.t||0);
+    const pt=r.poin||1; u.total+=pt; u.per[r.tm]=(u.per[r.tm]||0)+pt; u.items.push(r); u.last=Math.max(u.last,r.t||0);
   });
   return Object.values(by).sort((a,b)=>b.total-a.total||a.nama.localeCompare(b.nama,'id'));
 }
@@ -793,10 +792,12 @@ function aktFormHTML(){
   const tms=(window.PP_JADWAL||[]).map(j=>{const t=tmById('tm'+String(j.no).padStart(2,'0')); return {no:j.no,judul:t&&t.ready?t.judul:(j.judul||'')}});
   const defTm=ed?ed.tm:(S.akt.tm!=='all'?+S.akt.tm:(READY.length?Math.max(...READY.map(t=>t.no)):1));
   return `<form class="panel akt-form" id="aktForm" autocomplete="off">
-    <div class="panel-head"><h3>${ed?'Ubah rekaman':'Rekam aktivitas'}</h3><span>${ed?'Mengubah rekaman '+esc(aktName(ed.nim)):'Setiap aktivitas = 1 poin'}</span></div>
+    <div class="panel-head"><h3>${ed?'Ubah rekaman':'Rekam aktivitas'}</h3><span>${ed?'Mengubah rekaman '+esc(aktName(ed.nim)):'Hanya admin yang dapat merekam'}</span></div>
     <div class="akt-grid">
       <div class="field"><label for="aktNim">Nama mahasiswa</label>
         <select id="aktNim" required><option value="">Pilih mahasiswa…</option>${ROSTER.slice().sort((a,b)=>a.nama.localeCompare(b.nama,'id')).map(m=>`<option value="${esc(m.nim)}" ${ed&&ed.nim===m.nim?'selected':''}>${esc(m.nama)}</option>`).join('')}</select></div>
+      <div class="field"><label for="aktPoin">Jumlah poin</label>
+        <input id="aktPoin" type="number" inputmode="numeric" min="1" max="100" step="1" required value="${ed?ed.poin:1}"></div>
       <div class="field"><label for="aktTm">Pertemuan</label>
         <select id="aktTm" required>${tms.map(t=>`<option value="${t.no}" ${t.no===defTm?'selected':''}>Pertemuan ${t.no}${t.judul?' · '+esc(t.judul):''}</option>`).join('')}</select></div>
       <div class="field akt-ket"><label for="aktKet">Keterangan <span class="opt-lbl">(opsional)</span></label>
@@ -805,7 +806,7 @@ function aktFormHTML(){
     <p class="field-err" id="aktErr" role="alert"></p>
     <div class="akt-actions">
       ${ed?`<button class="btn btn-ghost" type="button" data-act="akt-cancel">Batal</button>`:''}
-      <button class="btn btn-primary" type="submit">${icon(ed?'check':'plus')}${ed?'Simpan perubahan':'Rekam +1 poin'}</button>
+      <button class="btn btn-primary" type="submit">${icon(ed?'check':'plus')}${ed?'Simpan perubahan':'Rekam poin'}</button>
     </div>
   </form>`;
 }
@@ -821,7 +822,7 @@ function viewAkt(){
   <header class="page-head"><div>
     <p class="eyebrow">Poin Aktivitas · Kelas ${esc(KELAS)}${isAdmin()?' · Admin':''}</p>
     <h1>Leaderboard aktivitas</h1>
-    <p class="lead">Setiap aktivitas di kelas, apa pun jenisnya, bernilai 1 poin dan direkam per pertemuan. Ketuk nama untuk melihat rincian aktivitasnya.</p>
+    <p class="lead">Poin keaktifan di kelas yang direkam per pertemuan. Ketuk nama untuk melihat rincian aktivitasnya.</p>
   </div></header>
   ${!API.online?`<div class="akt-status info">${icon('info')}<div><b>Leaderboard aktivitas tersedia di versi online.</b><p>Buka website lewat alamat Vercel agar data aktivitas dari database bisa ditampilkan.</p></div></div>`:''}
   ${isAdmin()?aktFormHTML():''}
@@ -843,7 +844,7 @@ function viewAkt(){
         ${cols.map(n=>`<td class="c tmcol">${r.per[n]!=null?`<span class="pts-pill">${r.per[n].toLocaleString('id-ID')}</span>`:'<span class="muted">–</span>'}</td>`).join('')}
         <td class="c score-cell">${r.total.toLocaleString('id-ID')}</td></tr>
       <tr class="akt-detail" data-akt-detail="${esc(r.nim)}" hidden><td></td><td colspan="${cols.length+2}">
-        ${cols.filter(n=>r.per[n]!=null).map(n=>`<div class="akt-tmblock"><p class="akt-tmhead"><b>Pertemuan ${n}</b><span>${r.per[n].toLocaleString('id-ID')} poin</span></p><ul>${r.items.filter(x=>x.tm===n).sort((a,b)=>(a.t||0)-(b.t||0)).map(x=>`<li><span class="pts-pill">+1</span><span>${esc(x.ket||'Aktivitas kelas')}</span><time>${x.t?fmtDate(x.t):''}</time></li>`).join('')}</ul></div>`).join('')}
+        ${cols.filter(n=>r.per[n]!=null).map(n=>`<div class="akt-tmblock"><p class="akt-tmhead"><b>Pertemuan ${n}</b><span>${r.per[n].toLocaleString('id-ID')} poin</span></p><ul>${r.items.filter(x=>x.tm===n).sort((a,b)=>(a.t||0)-(b.t||0)).map(x=>`<li><span class="pts-pill">+${x.poin||1}</span><span>${esc(x.ket||'Aktivitas kelas')}</span><time>${x.t?fmtDate(x.t):''}</time></li>`).join('')}</ul></div>`).join('')}
       </td></tr>`).join('')}</tbody>
   </table></div>
   <p class="board-note">${rows.length} dari ${ROSTER.length} mahasiswa memiliki poin · total ${totalPts.toLocaleString('id-ID')} poin · data langsung dari database.</p>`
@@ -852,27 +853,28 @@ function viewAkt(){
     <div class="panel-head"><h3>Riwayat rekaman</h3><span>${hist.length} rekaman${f!=='all'?' · TM '+f:''}</span></div>
     <div class="table-wrap" style="box-shadow:none"><table>
       <thead><tr><th>Waktu</th><th>Mahasiswa</th><th class="c">TM</th><th class="c">Poin</th><th>Keterangan</th><th class="c">Aksi</th></tr></thead>
-      <tbody>${hist.map(x=>`<tr class="${S.akt.edit===x.id?'me':''}"><td>${x.t?fmtDate(x.t):'–'}</td><td>${esc(aktName(x.nim))}</td><td class="c">${x.tm}</td><td class="c"><span class="pts-pill">+1</span></td><td>${esc(x.ket||'–')}</td>
+      <tbody>${hist.map(x=>`<tr class="${S.akt.edit===x.id?'me':''}"><td>${x.t?fmtDate(x.t):'–'}</td><td>${esc(aktName(x.nim))}</td><td class="c">${x.tm}</td><td class="c"><span class="pts-pill">+${x.poin||1}</span></td><td>${esc(x.ket||'–')}</td>
         <td class="c"><div class="row-act"><button class="icon-btn" data-akt-edit="${x.id}" aria-label="Ubah rekaman ${esc(aktName(x.nim))}">${icon('pencil')}</button><button class="icon-btn danger" data-akt-del="${x.id}" aria-label="Hapus rekaman ${esc(aktName(x.nim))}">${icon('trash')}</button></div></td></tr>`).join('')}</tbody>
     </table></div></section>`:''}`);
 }
 /** Simpan dari formulir: tambah baru (POST) atau perbarui rekaman yang sedang diubah (PUT) */
 async function aktSubmit(){
   if(!isAdmin()||S.akt.busy) return;
-  const nim=$('#aktNim').value, tm=+$('#aktTm').value, ket=$('#aktKet').value.trim();
+  const nim=$('#aktNim').value, poin=Number($('#aktPoin').value), tm=+$('#aktTm').value, ket=$('#aktKet').value.trim();
   const err=m=>{$('#aktErr').textContent=m};
   if(!nim) return err('Pilih nama mahasiswa.');
+  if(!Number.isInteger(poin)||poin<1||poin>100) return err('Jumlah poin harus bilangan bulat 1–100.');
   if(!(tm>=1&&tm<=14)) return err('Pilih pertemuan.');
   S.akt.busy=true; const btn=$('#aktForm button[type=submit]'); btn.disabled=true; btn.classList.add('is-busy');
   try{
     if(S.akt.edit){
-      const r=await API.call('aktivitas',{method:'PUT',body:{id:S.akt.edit,nim,tm,ket}});
+      const r=await API.call('aktivitas',{method:'PUT',body:{id:S.akt.edit,nim,tm,poin,ket}});
       const i=REMOTE.akt.findIndex(x=>x.id===r.item.id); if(i>=0) REMOTE.akt[i]=r.item;
       toast(`Rekaman ${aktName(nim)} diperbarui.`);
     } else {
-      const r=await API.call('aktivitas',{method:'POST',body:{nim,tm,ket}});
+      const r=await API.call('aktivitas',{method:'POST',body:{nim,tm,poin,ket}});
       REMOTE.akt.push(r.item);
-      toast(`+1 poin untuk ${aktName(nim)} · Pertemuan ${tm}.`);
+      toast(`+${poin} poin untuk ${aktName(nim)} · Pertemuan ${tm}.`);
     }
     S.akt.edit=null; S.akt.tm=String(tm); viewAkt();
     const sel=$('#aktNim'); if(sel) sel.focus();
@@ -881,7 +883,7 @@ async function aktSubmit(){
 }
 async function aktDelete(id){
   const r=REMOTE.akt.find(x=>x.id===id); if(!r) return;
-  if(!confirm(`Hapus 1 poin aktivitas ${aktName(r.nim)} (Pertemuan ${r.tm})${r.ket?' · '+r.ket:''}?`)) return;
+  if(!confirm(`Hapus rekaman ${r.poin||1} poin ${aktName(r.nim)} (Pertemuan ${r.tm})${r.ket?' · '+r.ket:''}?`)) return;
   try{
     await API.call('aktivitas?id='+encodeURIComponent(id),{method:'DELETE'});
     REMOTE.akt=REMOTE.akt.filter(x=>x.id!==id); if(S.akt.edit===id) S.akt.edit=null;
