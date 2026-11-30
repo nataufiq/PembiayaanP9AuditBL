@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="id"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Latihan soal dan ringkasan materi per pertemuan mata kuliah Pembiayaan Pemerintah, PKN STAN.">
+<meta name="theme-color" content="#071a45">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<meta property="og:title" content="Pembiayaan Pemerintah Lab">
+<meta property="og:description" content="Ringkasan materi dan latihan soal per pertemuan mata kuliah Pembiayaan Pemerintah, PKN STAN.">
+<meta property="og:type" content="website">
+<title>Pembiayaan Pemerintah Lab · Latihan per Pertemuan</title>
+<!-- Terapkan tema sebelum halaman digambar agar tidak berkedip -->
+<script>(function(){try{var t=localStorage.getItem('ppl.theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}})()</script>
+<!-- Font Outfit (opsional; bila offline, jatuh ke font sistem) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/landing.css">
+</head>
+<body>
+
+<!-- =========================================================
+     1. INTRO / SPLASH — tampil ±2,6 detik, bisa dilewati
+     ========================================================= -->
+<div class="intro" id="intro" role="status" aria-label="Memuat Pembiayaan Pemerintah Lab">
+  <span class="intro-blob b1" aria-hidden="true"></span><span class="intro-blob b2" aria-hidden="true"></span>
+  <span class="intro-grid" aria-hidden="true"></span>
+  <div class="intro-core">
+    <svg class="intro-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5L12 4l8.5 5.5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3.5 20h17"/></svg>
+    <div class="intro-words" aria-hidden="true"><span>Merencanakan.</span><span>Menganggarkan.</span><span>Membiayai.</span><span>Pembiayaan Pemerintah</span></div>
+    <p class="intro-sub">PKN STAN · Latihan per pertemuan</p>
+  </div>
+  <div class="intro-foot">
+    <p class="intro-count" id="introCount">0<small>%</small></p>
+    <button class="intro-skip" type="button">Lewati intro</button>
+  </div>
+  <div class="intro-bar" aria-hidden="true"><i></i></div>
+</div>
+
+<!-- =========================================================
+     2. HALAMAN DEPAN (landing) — untuk pengunjung yang belum masuk
+     ========================================================= -->
+<div class="landing" id="landing" hidden="">
+  <header class="l-nav">
+    <a class="brand" href="#top" style="text-decoration:none"><span class="brand-mark"><span data-icon="logo"></span></span><div>Pembiayaan Pemerintah Lab<small>PKN STAN · Kelas 9 Audit BL</small></div></a>
+    <nav class="l-links" aria-label="Navigasi halaman depan"><a href="#fitur">Fitur</a><a href="#pertemuan">Pertemuan</a><a href="#cara">Cara belajar</a></nav>
+    <div class="l-actions"><button class="theme-btn on-dark" type="button" data-theme-toggle aria-label="Ganti tema"><span data-icon="sun" class="i-sun"></span><span data-icon="moon" class="i-moon"></span></button><button class="pill pill-line pill-sm" type="button" data-go="gate">Masuk</button></div>
+  </header>
+
+  <section class="hero" id="top">
+    <div class="hero-text">
+      <p class="hero-eyebrow stagger">Selamat datang di</p>
+      <h1><span class="ln"><span>Latihan</span></span><span class="ln"><span>Pembiayaan</span></span><span class="ln"><span><b>Pemerintah.</b></span></span></h1>
+      <p class="hero-lead stagger" style="transition-delay:.25s">Ringkasan materi, paket soal bertimer, dan pembahasan langkah demi langkah untuk setiap pertemuan. Belajar cara negara merencanakan, menganggarkan, dan membiayai pembangunan.</p>
+      <div class="hero-cta stagger" style="transition-delay:.35s">
+        <button class="pill pill-amber" type="button" data-go="gate">Mulai latihan <span data-icon="arrow"></span></button>
+        <a class="pill pill-line" href="#pertemuan" style="text-decoration:none">Lihat pertemuan</a>
+      </div>
+      <p class="hero-meta stagger" style="transition-delay:.45s"><span>Pertemuan tersedia <b id="heroTm">–</b></span><span>5 paket per pertemuan</span><span>Bisa dibuka offline</span></p>
+    </div>
+    <div class="hero-visual" aria-hidden="true">
+      <span class="hero-glow"></span>
+      <div class="dodeca-wrap"><div class="dodeca"></div></div>
+      <span class="chip-float c1"><i></i><div>APBN<small>Alokasi · distribusi · stabilisasi</small></div></span>
+      <span class="chip-float c2"><i></i><div>KPJM<small>Horizon 3–4 tahun</small></div></span>
+      <span class="chip-float c3"><i></i><div>Financing gap<small>Investasi − tabungan</small></div></span>
+      <span class="chip-float c4"><i></i><div>SCBA<small>NPV &gt; 0 → layak</small></div></span>
+    </div>
+    <div class="scroll-hint" aria-hidden="true"><span></span>Gulir</div>
+  </section>
+
+  <div class="marquee" aria-hidden="true"><div class="marquee-track">
+    <span>Perencanaan pembangunan</span><span>Penganggaran</span><span>Pembiayaan</span><span>Akuntabilitas fiskal</span><span>Soal HOTS</span><span>Pembahasan sistematis</span>
+    <span>Perencanaan pembangunan</span><span>Penganggaran</span><span>Pembiayaan</span><span>Akuntabilitas fiskal</span><span>Soal HOTS</span><span>Pembahasan sistematis</span>
+  </div></div>
+
+  <section class="l-section">
+    <div class="stats reveal">
+      <div class="stat-l"><b id="stTm" data-count="14">0</b><span>Pertemuan dalam satu semester</span></div>
+      <div class="stat-l"><b id="stReady" data-count="1">0</b><span>Pertemuan sudah tersedia</span></div>
+      <div class="stat-l"><b id="stSoal" data-count="0">0<sup>+</sup></b><span>Soal di bank (belum termasuk hitungan dinamis)</span></div>
+      <div class="stat-l"><b id="stMhs" data-count="0">0</b><span>Mahasiswa terdaftar</span></div>
+    </div>
+  </section>
+
+  <section class="l-section" id="fitur" style="padding-top:0">
+    <div class="l-head reveal"><div><p class="l-kicker">Fitur</p><h2>Semua yang dibutuhkan untuk <b>siap ujian.</b></h2></div><p>Dirancang dari pola latihan Teori Akuntansi: baca ringkasan, kerjakan paket, pelajari pembahasan, lalu bandingkan dengan teman sekelas.</p></div>
+    <div class="feat-grid">
+      <article class="feat reveal" style="--d:0s"><span class="feat-n">01</span><span class="feat-ico"><span data-icon="book"></span></span><h3>Ringkasan materi</h3><p>Setiap pertemuan dipecah per bahasan lengkap dengan diagram dan poin yang harus diingat.</p></article>
+      <article class="feat reveal" style="--d:.08s"><span class="feat-n">02</span><span class="feat-ico"><span data-icon="clock"></span></span><h3>Paket soal bertimer</h3><p>Lima paket per pertemuan, dua menit per soal, nilai dari akurasi dan kecepatan.</p></article>
+      <article class="feat reveal" style="--d:.16s"><span class="feat-n">03</span><span class="feat-ico"><span data-icon="check"></span></span><h3>Pembahasan langsung</h3><p>Jawaban benar dan alasannya muncul begitu kamu memilih, termasuk langkah hitungan.</p></article>
+      <article class="feat reveal" style="--d:.24s"><span class="feat-n">04</span><span class="feat-ico"><span data-icon="trophy"></span></span><h3>Leaderboard & rekap</h3><p>Peringkat keseluruhan, per pertemuan, per paket, dan rekap kelas untuk tutor.</p></article>
+    </div>
+  </section>
+
+  <section class="l-section" id="pertemuan" style="padding-top:0">
+    <div class="l-head reveal"><div><p class="l-kicker">14 pertemuan</p><h2>Materi bertambah <b>setiap minggu.</b></h2></div><p>Pertemuan yang sudah tersedia menyala. Sisanya terbuka otomatis begitu materinya diunggah.</p></div>
+    <div class="timeline reveal" id="lTimeline"></div>
+  </section>
+
+  <section class="l-section" id="cara" style="padding-top:0">
+    <div class="l-head reveal"><div><p class="l-kicker">Cara belajar</p><h2>Tiga langkah, <b>diulang tiap pertemuan.</b></h2></div></div>
+    <div class="steps-l">
+      <div class="step-l reveal" style="--d:0s"><h3>Baca ringkasan</h3><p>Pahami konsep inti lewat bahasan singkat dan diagram.</p></div>
+      <div class="step-l reveal" style="--d:.08s"><h3>Kerjakan paket</h3><p>Mulai dari Paket A, lanjut sampai simulasi ujian di Paket E.</p></div>
+      <div class="step-l reveal" style="--d:.16s"><h3>Pelajari pembahasan</h3><p>Ulangi paket yang nilainya di bawah 75 sampai predikatmu naik.</p></div>
+    </div>
+  </section>
+
+  <section class="cta-band reveal">
+    <h2>Siap menguji pemahamanmu <b>minggu ini?</b></h2>
+    <button class="pill pill-amber" type="button" data-go="gate">Masuk dengan NIM <span data-icon="arrow"></span></button>
+  </section>
+  <footer class="l-foot"><span>Pembiayaan Pemerintah Lab · PKN STAN</span><span>Data nilai tersimpan di browser perangkatmu.</span></footer>
+</div>
+
+<!-- =========================================================
+     3. GERBANG MASUK — nama + NIM dicocokkan dengan data/mahasiswa.js
+     ========================================================= -->
+<main id="gate" class="gate" hidden="">
+  <section class="gate-art" aria-label="Tentang aplikasi">
+    <div class="brand"><span class="brand-mark"><span data-icon="logo"></span></span><div>Pembiayaan Pemerintah Lab<small>Latihan soal per pertemuan</small></div></div>
+    <div>
+      <h1>Pahami cara negara merencanakan dan membiayai pembangunan.</h1>
+      <p>Ringkasan materi dan lima paket soal pilihan ganda untuk setiap pertemuan. Setiap jawaban langsung dibahas langkah demi langkah.</p>
+      <p class="gate-roster" id="gateRoster"></p>
+    </div>
+    <div class="gate-cats" id="gateCats"></div>
+  </section>
+  <section class="gate-panel">
+    <div class="gate-top"><button class="btn-text" type="button" data-go="landing"><span data-icon="back"></span>Beranda</button><button class="theme-btn" type="button" data-theme-toggle aria-label="Ganti tema"><span data-icon="sun" class="i-sun"></span><span data-icon="moon" class="i-moon"></span></button></div>
+    <form class="gate-form" id="gateForm" novalidate="">
+      <h2>Masuk sebagai mahasiswa</h2>
+      <p>Pilih namamu dari daftar kelas, lalu konfirmasi dengan NIM.</p>
+      <div class="field">
+        <label for="inName">Nama mahasiswa</label>
+        <select id="inName" name="name" required=""></select>
+      </div>
+      <div class="field">
+        <label for="inNim">NIM</label>
+        <input id="inNim" name="nim" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="10 digit NIM" required="">
+      </div>
+      <p class="field-err" id="gateErr" role="alert"></p>
+      <button class="btn btn-primary" type="submit">Mulai latihan <span data-icon="arrow"></span></button>
+      <p class="gate-note">Nilai dan leaderboard tersimpan di browser perangkat ini.</p>
+    </form>
+  </section>
+</main>
+
+<!-- =========================================================
+     4. DASHBOARD APLIKASI
+     ========================================================= -->
+<div id="app" class="app" hidden="">
+  <aside class="sidebar" aria-label="Navigasi utama">
+    <div class="brand"><span class="brand-mark"><span data-icon="logo"></span></span><div>Pembiayaan Pemerintah Lab<small>Latihan soal per pertemuan</small></div></div>
+    <div id="profileSide"></div>
+    <nav class="nav" aria-label="Menu">
+      <span class="nav-label">Menu</span>
+      <button class="nav-btn" data-tab="home"><span data-icon="grid"></span>Latihan Soal</button>
+      <button class="nav-btn" data-tab="learn"><span data-icon="book"></span>Ringkasan Materi</button>
+      <button class="nav-btn" data-tab="board"><span data-icon="trophy"></span>Leaderboard</button>
+      <button class="nav-btn" data-tab="rekap" data-role-only="tutor" hidden=""><span data-icon="users"></span>Rekap Kelas</button>
+    </nav>
+    <p class="side-foot">Mata kuliah Pembiayaan Pemerintah · PKN STAN. Materi ditambahkan setiap pertemuan.</p>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <p class="crumb" id="crumb"></p>
+      <div class="top-right">
+        <div class="clock" aria-live="off"><span data-icon="clock"></span><span class="clock-date" id="clockDate"></span><span class="clock-time" id="clockTime"></span></div>
+        <button class="theme-btn" type="button" data-theme-toggle aria-label="Ganti tema"><span data-icon="sun" class="i-sun"></span><span data-icon="moon" class="i-moon"></span></button>
+        <button class="bell" id="bellBtn" aria-label="Notifikasi" aria-expanded="false"><span data-icon="bell"></span><span class="bell-badge" id="bellBadge" hidden=""></span></button>
+      </div>
+      <section class="notif" id="notifPanel" hidden="" aria-label="Panel notifikasi">
+        <div class="notif-head"><h3>Notifikasi</h3><button class="btn-text" id="notifClear">Bersihkan</button></div>
+        <ul class="notif-list" id="notifList"></ul>
+      </section>
+    </header>
+    <main class="content" id="content"></main>
+  </div>
+
+  <nav class="bottomnav" aria-label="Menu (seluler)">
+    <button class="nav-btn" data-tab="home"><span data-icon="grid"></span>Latihan</button>
+    <button class="nav-btn" data-tab="learn"><span data-icon="book"></span>Materi</button>
+    <button class="nav-btn" data-tab="board"><span data-icon="trophy"></span>Peringkat</button>
+    <button class="nav-btn" data-tab="rekap" data-role-only="tutor" hidden=""><span data-icon="users"></span>Rekap</button>
+  </nav>
+</div>
+
+<!-- Dialog PIN untuk beralih ke peran Tutor -->
+<dialog class="pin-dlg" id="pinDlg">
+  <form method="dialog" id="pinForm">
+    <h3>Masuk sebagai Tutor</h3>
+    <p>Peran Tutor membuka menu Rekap Kelas. Masukkan PIN tutor.</p>
+    <div class="field"><label for="pinIn">PIN</label><input id="pinIn" type="password" inputmode="numeric" autocomplete="off"></div>
+    <p class="field-err" id="pinErr" role="alert"></p>
+    <div class="row"><button class="btn btn-ghost" value="cancel" type="button" id="pinCancel">Batal</button><button class="btn btn-primary" type="submit">Beralih</button></div>
+  </form>
+</dialog>
+
+<!-- Data: urutan penting (registri dulu, lalu pertemuan, lalu aplikasi) -->
+<script src="data/mahasiswa.js"></script>
+<script src="data/pertemuan.js"></script>
+<!-- Muat hanya pertemuan yang ditandai `tersedia:true` di data/pertemuan.js -->
+<script id="tm-loader">(window.PP_JADWAL||[]).filter(function(j){return j.tersedia}).forEach(function(j){document.write('<script src="data/tm'+String(j.no).padStart(2,'0')+'.js"><\/script>')})</script>
+<script src="assets/app.js"></script>
+<script src="assets/landing.js"></script>
+</body></html>

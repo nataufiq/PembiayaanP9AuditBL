@@ -1,0 +1,243 @@
+/* =========================================================
+   LANDING.CSS — layar pembuka (intro), halaman depan, tema gelap
+   ---------------------------------------------------------
+   1. Token tema gelap
+   2. Intro / splash
+   3. Landing: navigasi, hero, dodecahedron 3D, chip melayang
+   4. Landing: marquee, statistik, fitur, linimasa, CTA, footer
+   5. Animasi muncul saat di-scroll (reveal)
+   6. Responsif + reduced motion
+   ========================================================= */
+
+/* ---------- 1. TEMA GELAP ----------
+   Semua komponen membaca variabel CSS, jadi cukup menimpa nilainya. */
+:root{ --topbar:rgba(241,243,247,.86); --font:"Outfit","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif; --display:"Outfit","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; --amber:#f6b928; --hero-1:#071a45; --hero-2:#1455cd; }
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0a1120; --surface:#111a2c; --surface-2:#162138; --line:#22304b; --line-2:#2e3e5f;
+  --ink:#e8edf6; --ink-2:#b4bfd3; --ink-3:#8c98b0;
+  --side:#060c18; --side-2:#111c33; --side-ink:#e2e8f3; --side-dim:#8d9bb5;
+  --accent:#5b9bf0; --accent-ink:#06132b; --accent-soft:#15284a;
+  --ok:#3fbf7a; --ok-soft:#0f2e1f; --bad:#f06b63; --bad-soft:#3a1719; --warn:#f0a53a; --warn-soft:#38270d;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px -14px rgba(0,0,0,.6);
+  --shadow-up:0 2px 4px rgba(0,0,0,.35),0 18px 40px -16px rgba(0,0,0,.7);
+  --topbar:rgba(10,17,32,.82);
+}
+.topbar{background:var(--topbar)}
+html{transition:background-color .3s}
+:root[data-theme="dark"] .btn-primary:disabled{background:#2a3a58;color:#8c98b0}
+:root[data-theme="dark"] .btn-primary:hover:not(:disabled){background:#78aef5}
+:root[data-theme="dark"] .seg button[aria-pressed="true"],
+:root[data-theme="dark"] .fchip.nodot[aria-pressed="true"]{color:var(--bg)}
+:root[data-theme="dark"] .pod.p1{border-color:#6b5420;background:linear-gradient(180deg,#2b2412,var(--surface))}
+:root[data-theme="dark"] .notif-item.trophy .notif-ico{background:#3a2c0c;color:#f6c454}
+:root[data-theme="dark"] .rv-ans.ok{color:#8fe0b2} :root[data-theme="dark"] .rv-ans.bad{color:#ffaaa4}
+:root[data-theme="dark"] .timeout-banner{color:#ffaaa4}
+:root[data-theme="dark"] .timer.out{border-color:#6b2a28}
+:root[data-theme="dark"] a:hover{color:#8bbcff}
+:root[data-theme="dark"] .fig-node:first-child b,:root[data-theme="dark"] .fig-node:first-child small,
+:root[data-theme="dark"] .fig-layer:last-child b,:root[data-theme="dark"] .fig-layer:last-child small{color:#06132b}
+
+/* Tombol ganti tema (matahari / bulan) */
+.theme-btn{position:relative;width:42px;height:42px;border-radius:12px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink);transition:transform .2s var(--ease),border-color .2s}
+.theme-btn:hover{transform:translateY(-1px) rotate(-8deg);border-color:var(--line-2)}
+.theme-btn svg{width:19px;height:19px;transition:transform .45s var(--ease),opacity .3s}
+.theme-btn .i-moon{position:absolute;opacity:0;transform:rotate(-90deg) scale(.5)}
+:root[data-theme="dark"] .theme-btn .i-sun{opacity:0;transform:rotate(90deg) scale(.5)}
+:root[data-theme="dark"] .theme-btn .i-moon{opacity:1;transform:none}
+.theme-btn.on-dark{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);color:#fff}
+
+/* ---------- 2. INTRO / SPLASH ---------- */
+.intro{position:fixed;inset:0;z-index:100;display:grid;place-items:center;color:#fff;background:radial-gradient(120% 90% at 50% 40%,#123a8f 0%,#071a45 55%,#040d24 100%);overflow:hidden}
+.intro[hidden]{display:none}
+.intro-blob{position:absolute;width:46vmax;height:46vmax;border-radius:50%;filter:blur(70px);opacity:.45;animation:drift 9s ease-in-out infinite alternate}
+.intro-blob.b1{background:#1d6cf0;top:-18vmax;left:-12vmax}
+.intro-blob.b2{background:#f6b928;bottom:-24vmax;right:-14vmax;opacity:.22;animation-delay:-3s}
+@keyframes drift{to{transform:translate(6vmax,4vmax) scale(1.12)}}
+.intro-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:56px 56px;mask-image:radial-gradient(circle at center,#000 20%,transparent 70%);-webkit-mask-image:radial-gradient(circle at center,#000 20%,transparent 70%)}
+.intro-core{position:relative;display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center;padding:24px}
+/* Logo pilar digambar garis demi garis (stroke-dashoffset) */
+.intro-logo{width:96px;height:96px}
+.intro-logo path{fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60;animation:draw .9s var(--ease) forwards}
+.intro-logo path:nth-child(2){animation-delay:.25s}.intro-logo path:nth-child(3){animation-delay:.45s;stroke:var(--amber)}
+@keyframes draw{to{stroke-dashoffset:0}}
+/* Kata berganti: tiap kata naik dari balik "jendela" (overflow hidden) */
+.intro-words{position:relative;width:min(92vw,960px);height:1.35em;overflow:hidden;font:600 clamp(30px,6vw,64px)/1.35 var(--display);letter-spacing:-.03em}
+.intro-words span{position:absolute;inset:0;white-space:nowrap;transform:translateY(110%);transition:transform .55s var(--ease)}
+.intro-words span.in{transform:none}
+.intro-words span.out{transform:translateY(-110%)}
+.intro-sub{font-size:13px;letter-spacing:.32em;text-transform:uppercase;color:rgba(255,255,255,.6);opacity:0;animation:fadeIn .6s .4s forwards}
+@keyframes fadeIn{to{opacity:1}}
+.intro-foot{position:absolute;left:0;right:0;bottom:0;padding:0 clamp(20px,4vw,48px) clamp(20px,4vw,40px);display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.intro-count{font:300 clamp(48px,9vw,112px)/1 var(--display);letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.intro-count small{font-size:.32em;opacity:.6;margin-left:4px}
+.intro-skip{height:40px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.25);color:#fff;font-size:13px;font-weight:600;transition:background .2s}
+.intro-skip:hover{background:rgba(255,255,255,.1)}
+.intro-bar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:rgba(255,255,255,.1)}
+.intro-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5b9bf0,var(--amber))}
+/* Keluar: tirai naik */
+.intro.leaving{animation:curtain .85s cubic-bezier(.76,0,.24,1) forwards}
+@keyframes curtain{to{clip-path:inset(0 0 100% 0)}}
+.intro{clip-path:inset(0 0 0 0)}
+
+/* ---------- 3. LANDING ---------- */
+.landing{min-height:100vh;background:var(--bg);color:var(--ink);overflow-x:clip}
+.l-nav{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px clamp(16px,4vw,48px);transition:background .3s,box-shadow .3s,padding .3s}
+.l-nav.scrolled{background:rgba(7,26,69,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 10px 30px -18px rgba(0,0,0,.6);padding-top:10px;padding-bottom:10px}
+.l-nav .brand{color:#fff}
+.l-nav .brand small{color:rgba(255,255,255,.65)}
+.l-links{display:flex;gap:4px}
+.l-links a{color:rgba(255,255,255,.78);font-weight:500;font-size:14.5px;padding:8px 14px;border-radius:999px;transition:background .2s,color .2s}
+.l-links a:hover{color:#fff;background:rgba(255,255,255,.1);text-decoration:none}
+.l-actions{display:flex;align-items:center;gap:10px}
+.pill{display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 24px;border-radius:999px;font-weight:600;font-size:15px;letter-spacing:.01em;transition:transform .25s var(--ease),box-shadow .25s,background .25s;white-space:nowrap}
+.pill svg{width:18px;height:18px;transition:transform .25s var(--ease)}
+.pill:hover svg{transform:translateX(4px)}
+.pill-amber{background:var(--amber);color:#1a1300;box-shadow:0 12px 28px -12px rgba(246,185,40,.8)}
+.pill-amber:hover{transform:translateY(-2px);box-shadow:0 18px 34px -14px rgba(246,185,40,.9)}
+.pill-line{border:1px solid rgba(255,255,255,.3);color:#fff}
+.pill-line:hover{background:rgba(255,255,255,.1);transform:translateY(-2px)}
+.pill-sm{height:40px;padding:0 18px;font-size:14px}
+
+.hero{position:relative;min-height:100vh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:24px;padding:110px clamp(20px,5vw,72px) 80px;color:#fff;overflow:hidden;
+  background:radial-gradient(90% 80% at 85% 30%,rgba(29,108,240,.55),transparent 60%),linear-gradient(160deg,var(--hero-1) 0%,#0c2f7a 55%,var(--hero-2) 120%)}
+.hero::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.14) 1px,transparent 1px);background-size:28px 28px;mask-image:linear-gradient(180deg,#000,transparent 85%);-webkit-mask-image:linear-gradient(180deg,#000,transparent 85%);pointer-events:none}
+.hero-text{position:relative;z-index:2;display:flex;flex-direction:column;gap:22px}
+.hero-eyebrow{font-size:14px;font-weight:500;color:rgba(255,255,255,.75);display:flex;align-items:center;gap:10px}
+.hero-eyebrow::before{content:"";width:28px;height:2px;background:var(--amber);border-radius:2px}
+.hero h1{font-family:var(--display);font-size:clamp(42px,6.6vw,92px);line-height:.98;letter-spacing:-.045em;font-weight:300}
+.hero h1 b{font-weight:700;display:block}
+.hero h1 .ln{display:block;overflow:hidden;padding-bottom:.06em}
+.hero h1 .ln > span{display:block;transform:translateY(105%);transition:transform .9s var(--ease)}
+.hero-lead{max-width:50ch;font-size:clamp(15px,1.3vw,17.5px);color:rgba(255,255,255,.78);line-height:1.65}
+.hero-cta{display:flex;flex-wrap:wrap;gap:12px}
+.hero-meta{display:flex;gap:22px;flex-wrap:wrap;font-size:13px;color:rgba(255,255,255,.65)}
+.hero-meta b{color:#fff;font-weight:600}
+/* entrance setelah intro: elemen bertahap */
+.landing .stagger{opacity:0;transform:translateY(16px);transition:opacity .7s var(--ease),transform .7s var(--ease)}
+.landing.is-in .stagger{opacity:1;transform:none}
+.landing.is-in .hero h1 .ln > span{transform:none}
+.landing.is-in .hero h1 .ln:nth-child(2) > span{transition-delay:.08s}
+.landing.is-in .hero h1 .ln:nth-child(3) > span{transition-delay:.16s}
+
+/* Visual 3D */
+.hero-visual{position:relative;z-index:1;height:min(560px,70vh);display:grid;place-items:center;perspective:1200px}
+.dodeca-wrap{position:relative;width:1px;height:1px;transform-style:preserve-3d;will-change:transform;transition:transform .25s linear}
+.dodeca{position:absolute;transform-style:preserve-3d;animation:spin3d 26s linear infinite}
+@keyframes spin3d{from{transform:rotateX(18deg) rotateY(0) rotateZ(8deg)}to{transform:rotateX(18deg) rotateY(360deg) rotateZ(8deg)}}
+.face{position:absolute;left:0;top:0;transform-style:preserve-3d;backface-visibility:visible}
+.face svg{position:absolute;overflow:visible}
+.face .pent{fill:rgba(91,155,240,.07);stroke:rgba(190,215,255,.75);stroke-width:1.4}
+.face .pent-in{fill:none;stroke:rgba(246,185,40,.55);stroke-width:1;stroke-dasharray:3 5}
+.hero-glow{position:absolute;width:62%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(91,155,240,.55),transparent 65%);filter:blur(30px);animation:breathe 5s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.12);opacity:.75}}
+/* Chip istilah yang melayang di sekitar objek */
+.chip-float{position:absolute;z-index:3;display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13.5px;font-weight:600;color:#fff;box-shadow:0 18px 30px -20px rgba(0,0,0,.6);animation:bob 6s ease-in-out infinite;transition:transform .3s var(--ease)}
+.chip-float i{width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 4px rgba(246,185,40,.2)}
+.chip-float small{display:block;font-weight:400;font-size:11.5px;color:rgba(255,255,255,.65)}
+.chip-float.c1{top:12%;left:4%}.chip-float.c2{top:22%;right:2%;animation-delay:-1.5s}
+.chip-float.c3{bottom:20%;left:0;animation-delay:-3s}.chip-float.c4{bottom:9%;right:10%;animation-delay:-4.5s}
+@keyframes bob{50%{translate:0 -12px}}
+.scroll-hint{position:absolute;left:50%;bottom:22px;translate:-50% 0;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:rgba(255,255,255,.55)}
+.scroll-hint span{width:22px;height:34px;border:1.5px solid rgba(255,255,255,.4);border-radius:12px;position:relative}
+.scroll-hint span::after{content:"";position:absolute;left:50%;top:7px;width:3px;height:7px;margin-left:-1.5px;border-radius:2px;background:#fff;animation:wheel 1.6s ease-in-out infinite}
+@keyframes wheel{60%{transform:translateY(9px);opacity:0}100%{opacity:0}}
+
+/* ---------- 4. SEKSI LANDING ---------- */
+.marquee{background:var(--amber);color:#1a1300;overflow:hidden;padding:14px 0;border-block:1px solid rgba(0,0,0,.08)}
+.marquee-track{display:flex;width:max-content;animation:marq 32s linear infinite}
+.marquee:hover .marquee-track{animation-play-state:paused}
+.marquee-track span{display:flex;align-items:center;gap:22px;padding-right:22px;font:600 clamp(16px,2vw,22px)/1 var(--display);letter-spacing:-.01em;white-space:nowrap}
+.marquee-track span::after{content:"✦";font-size:.8em;opacity:.6}
+@keyframes marq{to{transform:translateX(-50%)}}
+
+.l-section{padding:clamp(64px,9vw,120px) clamp(20px,5vw,72px);max-width:1280px;margin:0 auto}
+.l-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:40px}
+.l-head h2{font:300 clamp(30px,4vw,52px)/1.05 var(--display);letter-spacing:-.035em;max-width:16ch}
+.l-head h2 b{font-weight:700}
+.l-head p{max-width:44ch;color:var(--ink-2)}
+.l-kicker{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin-bottom:14px}
+
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r-xl);overflow:hidden}
+.stat-l{background:var(--surface);padding:28px 26px;display:flex;flex-direction:column;gap:6px;transition:background .3s}
+.stat-l:hover{background:var(--surface-2)}
+.stat-l b{font:600 clamp(40px,5vw,64px)/1 var(--display);letter-spacing:-.05em;color:var(--ink)}
+.stat-l b sup{font-size:.4em;color:var(--accent);margin-left:2px}
+.stat-l span{font-size:14px;color:var(--ink-2)}
+
+.feat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+/* Kartu dengan sorotan cahaya yang mengikuti kursor (--mx/--my diisi JS) */
+.feat{position:relative;padding:26px;border-radius:var(--r-xl);background:var(--surface);border:1px solid var(--line);display:flex;flex-direction:column;gap:14px;overflow:hidden;transition:transform .35s var(--ease),border-color .3s,box-shadow .35s}
+.feat::before{content:"";position:absolute;inset:0;background:radial-gradient(320px circle at var(--mx,50%) var(--my,0%),color-mix(in oklab,var(--accent) 16%,transparent),transparent 60%);opacity:0;transition:opacity .3s;pointer-events:none}
+.feat:hover{transform:translateY(-6px);border-color:color-mix(in oklab,var(--accent) 40%,var(--line));box-shadow:var(--shadow-up)}
+.feat:hover::before{opacity:1}
+.feat-ico{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);transition:transform .35s var(--ease)}
+.feat:hover .feat-ico{transform:rotate(-8deg) scale(1.08)}
+.feat-ico svg{width:26px;height:26px}
+.feat h3{font-size:19px}
+.feat p{font-size:14px;color:var(--ink-2)}
+.feat-n{position:absolute;top:18px;right:22px;font:600 13px var(--mono);color:var(--ink-3)}
+
+.timeline{position:relative;display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:8px;padding-top:34px}
+.timeline::before{content:"";position:absolute;left:0;right:0;top:15px;height:2px;background:var(--line)}
+.timeline::after{content:"";position:absolute;left:0;top:15px;height:2px;width:var(--done,0%);background:linear-gradient(90deg,var(--accent),var(--amber));transition:width 1.4s var(--ease)}
+.tl{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.tl::before{content:"";position:absolute;top:-25px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--line-2);z-index:1}
+.tl.ready::before{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 6px color-mix(in oklab,var(--accent) 22%,transparent);animation:pulseDot 2s ease-in-out infinite}
+@keyframes pulseDot{50%{box-shadow:0 0 0 10px color-mix(in oklab,var(--accent) 6%,transparent)}}
+.tl b{font:600 12px var(--mono);color:var(--ink-3)}
+.tl.ready b{color:var(--accent)}
+.tl span{font-size:12px;color:var(--ink-3);line-height:1.3}
+.tl.ready span{color:var(--ink);font-weight:600}
+
+.steps-l{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;counter-reset:st}
+.step-l{padding:28px;border-radius:var(--r-xl);border:1px dashed var(--line-2);counter-increment:st;transition:border-color .3s,background .3s}
+.step-l:hover{border-style:solid;border-color:var(--accent);background:var(--surface)}
+.step-l::before{content:"0" counter(st);display:block;font:600 40px/1 var(--display);letter-spacing:-.04em;color:var(--accent);margin-bottom:18px}
+.step-l h3{font-size:19px;margin-bottom:6px}
+.step-l p{font-size:14px;color:var(--ink-2)}
+
+.cta-band{position:relative;margin:0 clamp(20px,5vw,72px) clamp(40px,6vw,72px);border-radius:32px;padding:clamp(36px,6vw,72px);color:#fff;overflow:hidden;display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap;
+  background:radial-gradient(70% 120% at 100% 0%,rgba(246,185,40,.35),transparent 60%),linear-gradient(135deg,#071a45,#1455cd)}
+.cta-band h2{font:300 clamp(28px,4vw,48px)/1.05 var(--display);letter-spacing:-.035em;max-width:18ch}
+.cta-band h2 b{font-weight:700}
+.l-foot{padding:28px clamp(20px,5vw,72px) 36px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink-3);border-top:1px solid var(--line)}
+
+/* Gerbang login: tombol kembali + tema */
+.gate-top{position:absolute;top:18px;right:18px;display:flex;gap:8px;z-index:3}
+.gate-panel{position:relative}
+.gate .gate-art{background:radial-gradient(90% 70% at 90% 10%,rgba(29,108,240,.45),transparent 60%),linear-gradient(160deg,var(--hero-1),#0c2f7a)}
+.gate{animation:fadeIn .5s ease both}
+
+/* ---------- 5. REVEAL SAAT DI-SCROLL ---------- */
+.reveal{opacity:0;transform:translateY(28px);transition:opacity .8s var(--ease),transform .8s var(--ease);transition-delay:var(--d,0s)}
+.reveal.shown{opacity:1;transform:none}
+
+/* ---------- 6. RESPONSIF ---------- */
+@media (max-width:1024px){
+  .feat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .timeline{grid-template-columns:repeat(7,minmax(0,1fr));row-gap:40px}
+  .timeline::before,.timeline::after{display:none}
+}
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr;padding-top:96px;text-align:left}
+  .hero-visual{height:340px;order:-1;margin-top:-10px}
+  .l-links{display:none}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .steps-l{grid-template-columns:1fr}
+  .chip-float{font-size:12px;padding:7px 11px}
+  .chip-float small{display:none}
+  .scroll-hint{display:none}
+}
+@media (max-width:560px){
+  .feat-grid{grid-template-columns:1fr}
+  .timeline{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .l-nav .brand > div{display:none}
+  .pill{height:46px;padding:0 20px}
+  .hero-cta .pill{flex:1;justify-content:center}
+  .intro-foot{flex-direction:column;align-items:flex-start}
+}
+@media (prefers-reduced-motion:reduce){
+  .dodeca,.intro-blob,.chip-float,.marquee-track,.hero-glow{animation:none !important}
+  .reveal,.landing .stagger{opacity:1;transform:none}
+}

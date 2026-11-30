@@ -1,0 +1,33 @@
+/* =========================================================
+   DAFTAR MAHASISWA — Kelas 9 Audit (Blended Learning)
+   Sumber: Daftar_Mahasiswa_9_Audit_BL.xlsx (19 mahasiswa)
+   Untuk menambah/mengubah peserta, cukup edit daftar di bawah.
+   Login memakai pasangan nama + NIM yang tercantum di sini.
+   ========================================================= */
+window.PP_KELAS = "9 Audit BL";
+window.PP_MAHASISWA = [
+  {no:1, nim:"4213250127", nama:"Ariella Dina Arasani"},
+  {no:2, nim:"4213250135", nama:"Atahilah Restu Ilahi"},
+  {no:3, nim:"4213250129", nama:"Ayodhya Agti Firdausa"},
+  {no:4, nim:"4213250126", nama:"Ayu Mila Dewati"},
+  {no:5, nim:"4213250130", nama:"Clementine Theresia Skania Pasaribu"},
+  {no:6, nim:"4213250138", nama:"Dary Rasyadi Mufid"},
+  {no:7, nim:"4213250133", nama:"Hamzah Akbar Silalahi"},
+  {no:8, nim:"4213250137", nama:"Intan Cahya Oktaviana"},
+  {no:9, nim:"4213250131", nama:"Kana Satyarani"},
+  {no:10, nim:"4213250151", nama:"Kelvin Febriansyah Pratama"},
+  {no:11, nim:"4213250148", nama:"Lutfiya Tussifah"},
+  {no:12, nim:"4213250136", nama:"M. Ocryan Barokah"},
+  {no:13, nim:"4213250152", nama:"Muhammad Ilham Darmawan"},
+  {no:14, nim:"4213250150", nama:"Nur Achmad Taufiq"},
+  {no:15, nim:"4213250134", nama:"Prita Uli Tobing"},
+  {no:16, nim:"4213250141", nama:"Purborani Sofika Ramadhani"},
+  {no:17, nim:"4213250146", nama:"Putra Jaya Bukit"},
+  {no:18, nim:"4213250143", nama:"Riski Paulina"},
+  {no:19, nim:"4213250142", nama:"Rival Toga Sitorus"}
+];
+
+/* PIN untuk beralih ke peran Tutor (membuka menu Rekap Kelas).
+   Ganti sebelum website dibagikan. Catatan: PIN ini hanya pengaman
+   ringan di sisi browser, bukan sistem keamanan sungguhan. */
+window.PP_PIN_TUTOR = "2026";
