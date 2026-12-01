@@ -20,6 +20,8 @@ index.html              kerangka halaman: intro, halaman depan, login, dashboard
 assets/                 tampilan (style.css, landing.css) dan skrip (app.js, landing.js)
 data/mahasiswa.js       daftar peserta (nama + NIM) dan NIM admin
 data/pertemuan.js       jadwal 14 pertemuan + helper soal hitungan
+data/video.js           link video rekaman YouTube per pertemuan
+materi/                 file materi inti per pertemuan (opsional)
 data/tm01.js            Pertemuan 1: materi + bank soal
 data/_template_tmXX.js  cetakan untuk pertemuan baru
 api/                    fungsi server Vercel (login, nilai, progres, aktivitas, peran)
@@ -65,6 +67,15 @@ Di GitHub cukup dua perubahan: unggah `data/tm02.js` dan sunting satu baris di `
 
 ## Format konten pertemuan
 
+- **tautan** (materi inti): daftar link yang tampil di setiap bahasan Ringkasan Materi (di bawah isi bahasan), dibuka di tab baru. Contoh:
+  ```js
+  tautan:[
+    {judul:'Slide TM1: Perencanaan Pembangunan', url:'materi/tm01/TM1_Perencanaan_Pembangunan.pdf', ket:'Bahan tayang dosen'},
+    {judul:'Rekaman kelas', url:'https://drive.google.com/...'},
+  ],
+  ```
+  `url` boleh berupa file di repositori (unggah ke folder `materi/tm01/` di GitHub) atau alamat web lengkap. Ikon dan jenisnya (PDF, PowerPoint, Word, Excel, Video, Google Drive) dikenali otomatis. Biarkan `tautan:[]` bila belum ada; bagian Materi inti otomatis tersembunyi.
+
 - **materi**: `{h, lead, pts:[...], fig, key}` per bahasan. Jenis gambar `fig.t`: `flow`, `cols`, `stack`, `hub`, `quad`, `eq` (contoh lengkap ada di `tm01.js`).
 - **concept**: `[pertanyaan, [JAWABAN BENAR, pengecoh1, pengecoh2, pengecoh3], [langkah pembahasan]]`. Jawaban benar **selalu di posisi pertama**; aplikasi mengacak urutannya.
 - **cls** (analisis kasus): satu set label (3–4 pilihan) + daftar kasus `[teks kasus, indeks label benar, alasan]`.
@@ -73,13 +84,46 @@ Di GitHub cukup dua perubahan: unggah `data/tm02.js` dan sunting satu baris di `
 
 Agar kelima paket bervariasi, siapkan minimal sekitar 30 soal konsep dan 20 kasus per pertemuan. Soal ke-1, 6, 11, … diprioritaskan untuk Paket A, soal ke-2, 7, 12, … untuk Paket B, dan seterusnya.
 
+## Mengelola video & materi inti dari website (admin)
+
+Masuk sebagai admin, lalu:
+- **Video Rekaman** → panel **Kelola video rekaman**: pilih pertemuan, isi judul, tempel link YouTube, keterangan (opsional) → **Tambahkan**.
+- **Ringkasan Materi** → panel **Kelola materi inti**: pilih pertemuan, isi judul, tempel link (Google Drive, PDF, situs lain) → **Tambahkan**. Link tampil di setiap bahasan Ringkasan Materi pertemuan itu.
+
+Setiap baris bisa diubah (pensil) atau dihapus (tempat sampah). Perubahan langsung terlihat semua mahasiswa; tidak perlu menyentuh GitHub. Yang disimpan di database hanya link, bukan file. Panel ini hanya tersedia di versi online.
+
+Cara lewat file (`data/video.js` dan `tautan:[...]` di `data/tmXX.js`) tetap bisa dipakai; isi dari file dan dari panel admin digabung.
+
+## Notifikasi dari admin
+
+Notifikasi disimpan di server, jadi muncul di perangkat mana pun mahasiswa masuk:
+- **Ke semua mahasiswa:** setiap admin menambah video rekaman atau link materi inti.
+- **Ke mahasiswa yang bersangkutan saja:** setiap admin merekam poin aktivitas (mis. "Kamu mendapat +3 poin aktivitas di Pertemuan 1: Presentasi."). Bila rekaman diubah, teks notifikasinya ikut diperbarui; bila dihapus, notifikasinya ikut hilang.
+
+Lonceng diperbarui saat halaman dibuka, saat pindah menu, dan otomatis setiap 90 detik selama website terbuka. Notifikasi bisa diklik untuk langsung membuka video, ringkasan materi, atau leaderboard aktivitas.
+
+## Video rekaman (YouTube)
+
+Menu **Video Rekaman** menampilkan rekaman per pertemuan. Video tidak disimpan di website maupun database, cukup link YouTube-nya. Cara termudah: lewat panel admin di atas. Cara lewat file:
+
+1. Unggah video ke YouTube. Pilih *Unlisted* (tidak publik) agar hanya bisa ditonton lewat link.
+2. Buka `data/video.js`, lalu tambahkan baris di nomor pertemuannya:
+   ```js
+   1: [
+     {judul:'Rekaman kelas TM1: Perencanaan Pembangunan', url:'https://youtu.be/XXXXXXXXXXX', ket:'Sesi 30 November 2026'},
+   ],
+   ```
+3. Commit ke GitHub; Vercel memperbarui website dalam 1–2 menit.
+
+Bentuk link yang diterima: `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/live/…`, `youtube.com/shorts/…`, dan playlist (`?list=…`). Tambahkan `&t=90` atau `?t=1m30s` agar video mulai dari detik tertentu. Pertemuan yang punya rekaman juga menampilkan tombol **Tonton rekaman** di halaman paket soalnya. Video yang disetel *Private* di YouTube tidak bisa diputar di website.
+
 ## Akun admin & poin aktivitas
 
 **Admin** adalah Nur Achmad Taufiq (`PP_ADMIN_NIM` di `data/mahasiswa.js`). Akun ini masuk dengan **kata sandi** (`ADMIN_PASSWORD`), bukan NIM; mahasiswa lain masuk dengan NIM.
 
 Menu **Aktivitas**:
 - **Semua mahasiswa** melihat leaderboard poin keaktifan: total poin, poin per pertemuan, dan rincian tiap aktivitas (ketuk nama).
-- **Hanya admin** yang melihat formulir *Rekam aktivitas* (nama mahasiswa, pertemuan, keterangan opsional) dan tabel *Riwayat rekaman* dengan tombol ubah dan hapus. **Setiap aktivitas = 1 poin.**
+- **Hanya admin** yang melihat formulir *Rekam aktivitas* (nama mahasiswa, pertemuan, keterangan opsional) (nama mahasiswa, jumlah poin, pertemuan, keterangan opsional) dan tabel *Riwayat rekaman* dengan tombol ubah dan hapus. Satu rekaman bisa berisi beberapa poin.
 - Rekaman langsung tersimpan di database dan langsung terlihat semua mahasiswa.
 
 ## Keamanan

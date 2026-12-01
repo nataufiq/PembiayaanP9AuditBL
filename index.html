@@ -44,7 +44,7 @@
 <div class="landing" id="landing" hidden="">
   <header class="l-nav">
     <a class="brand" href="#top" style="text-decoration:none"><span class="brand-mark"><span data-icon="logo"></span></span><div>Pembiayaan Pemerintah Lab<small>PKN STAN · Kelas 9 Audit BL</small></div></a>
-    <nav class="l-links" aria-label="Navigasi halaman depan"><a href="#fitur">Fitur</a><a href="#pertemuan">Pertemuan</a><a href="#cara">Cara belajar</a></nav>
+    <nav class="l-links" aria-label="Navigasi halaman depan"><a href="#alur">Alur APBN</a><a href="#fitur">Fitur</a><a href="#pertemuan">Pertemuan</a><a href="#cara">Cara belajar</a></nav>
     <div class="l-actions"><button class="theme-btn on-dark" type="button" data-theme-toggle aria-label="Ganti tema"><span data-icon="sun" class="i-sun"></span><span data-icon="moon" class="i-moon"></span></button><button class="pill pill-line pill-sm" type="button" data-go="gate">Masuk</button></div>
   </header>
 
@@ -84,13 +84,19 @@
     </div>
   </section>
 
+  <!-- Diagram alur pembiayaan APBN (digambar oleh landing.js) -->
+  <section class="l-section" id="alur" style="padding-top:0">
+    <div class="l-head reveal"><div><p class="l-kicker">Alur APBN</p><h2>Dari mana uang negara, <b>dan bagaimana defisit dibiayai.</b></h2></div><p>Saat belanja melebihi pendapatan, selisihnya (defisit) ditutup dengan pembiayaan anggaran, terutama penerbitan Surat Berharga Negara dan pinjaman. Inilah inti mata kuliah ini.</p></div>
+    <div class="flow reveal" id="apbnFlow" role="img" aria-label="Diagram: pendapatan negara masuk ke APBN, APBN dibelanjakan; bila belanja lebih besar dari pendapatan terjadi defisit yang ditutup pembiayaan anggaran melalui SBN dan pinjaman."></div>
+  </section>
+
   <section class="l-section" id="fitur" style="padding-top:0">
     <div class="l-head reveal"><div><p class="l-kicker">Fitur</p><h2>Semua yang dibutuhkan untuk <b>siap ujian.</b></h2></div><p>Dirancang dari pola latihan Teori Akuntansi: baca ringkasan, kerjakan paket, pelajari pembahasan, lalu bandingkan dengan teman sekelas.</p></div>
     <div class="feat-grid">
-      <article class="feat reveal" style="--d:0s"><span class="feat-n">01</span><span class="feat-ico"><span data-icon="book"></span></span><h3>Ringkasan materi</h3><p>Setiap pertemuan dipecah per bahasan lengkap dengan diagram dan poin yang harus diingat.</p></article>
-      <article class="feat reveal" style="--d:.08s"><span class="feat-n">02</span><span class="feat-ico"><span data-icon="clock"></span></span><h3>Paket soal bertimer</h3><p>Lima paket per pertemuan, dua menit per soal, nilai dari akurasi dan kecepatan.</p></article>
-      <article class="feat reveal" style="--d:.16s"><span class="feat-n">03</span><span class="feat-ico"><span data-icon="check"></span></span><h3>Pembahasan langsung</h3><p>Jawaban benar dan alasannya muncul begitu kamu memilih, termasuk langkah hitungan.</p></article>
-      <article class="feat reveal" style="--d:.24s"><span class="feat-n">04</span><span class="feat-ico"><span data-icon="trophy"></span></span><h3>Leaderboard &amp; aktivitas</h3><p>Peringkat nilai latihan, ditambah leaderboard poin keaktifan kelas per pertemuan.</p></article>
+      <article class="feat reveal" style="--d:0s"><span class="feat-n">01</span><span class="feat-ico ani-flip"><span data-icon="book"></span></span><h3>Ringkasan materi</h3><p>Setiap pertemuan dipecah per bahasan lengkap dengan diagram dan poin yang harus diingat.</p></article>
+      <article class="feat reveal" style="--d:.08s"><span class="feat-n">02</span><span class="feat-ico ani-spin"><span data-icon="clock"></span></span><h3>Paket soal bertimer</h3><p>Lima paket per pertemuan, dua menit per soal, nilai dari akurasi dan kecepatan.</p></article>
+      <article class="feat reveal" style="--d:.16s"><span class="feat-n">03</span><span class="feat-ico ani-draw"><span data-icon="check"></span></span><h3>Pembahasan langsung</h3><p>Jawaban benar dan alasannya muncul begitu kamu memilih, termasuk langkah hitungan.</p></article>
+      <article class="feat reveal" style="--d:.24s"><span class="feat-n">04</span><span class="feat-ico ani-bounce"><span data-icon="trophy"></span></span><h3>Leaderboard &amp; aktivitas</h3><p>Peringkat nilai latihan, ditambah leaderboard poin keaktifan kelas per pertemuan.</p></article>
     </div>
   </section>
 
@@ -101,7 +107,7 @@
 
   <section class="l-section" id="cara" style="padding-top:0">
     <div class="l-head reveal"><div><p class="l-kicker">Cara belajar</p><h2>Tiga langkah, <b>diulang tiap pertemuan.</b></h2></div></div>
-    <div class="steps-l">
+    <div class="steps-l watch"><span class="steps-line" aria-hidden="true"></span>
       <div class="step-l reveal" style="--d:0s"><h3>Baca ringkasan</h3><p>Pahami konsep inti lewat bahasan singkat dan diagram.</p></div>
       <div class="step-l reveal" style="--d:.08s"><h3>Kerjakan paket</h3><p>Mulai dari Paket A, lanjut sampai simulasi ujian di Paket E.</p></div>
       <div class="step-l reveal" style="--d:.16s"><h3>Pelajari pembahasan</h3><p>Ulangi paket yang nilainya di bawah 75 sampai predikatmu naik.</p></div>
@@ -159,6 +165,7 @@
       <span class="nav-label">Menu</span>
       <button class="nav-btn" data-tab="home"><span data-icon="grid"></span>Latihan Soal</button>
       <button class="nav-btn" data-tab="learn"><span data-icon="book"></span>Ringkasan Materi</button>
+      <button class="nav-btn" data-tab="video"><span data-icon="video"></span>Video Rekaman</button>
       <button class="nav-btn" data-tab="board"><span data-icon="trophy"></span>Leaderboard</button>
       <button class="nav-btn" data-tab="akt"><span data-icon="spark"></span>Aktivitas</button>
       <button class="nav-btn" data-tab="rekap" data-role-only="tutor" hidden=""><span data-icon="users"></span>Rekap Kelas</button>
@@ -185,6 +192,7 @@
   <nav class="bottomnav" aria-label="Menu (seluler)">
     <button class="nav-btn" data-tab="home"><span data-icon="grid"></span>Latihan</button>
     <button class="nav-btn" data-tab="learn"><span data-icon="book"></span>Materi</button>
+    <button class="nav-btn" data-tab="video"><span data-icon="video"></span>Video</button>
     <button class="nav-btn" data-tab="board"><span data-icon="trophy"></span>Peringkat</button>
     <button class="nav-btn" data-tab="akt"><span data-icon="spark"></span>Aktivitas</button>
     <button class="nav-btn" data-tab="rekap" data-role-only="tutor" hidden=""><span data-icon="users"></span>Rekap</button>
@@ -205,6 +213,7 @@
 <!-- Data: urutan penting (registri dulu, lalu pertemuan, lalu aplikasi) -->
 <script src="data/mahasiswa.js"></script>
 <script src="data/pertemuan.js"></script>
+<script src="data/video.js"></script>
 <!-- Muat hanya pertemuan yang ditandai `tersedia:true` di data/pertemuan.js -->
 <script id="tm-loader">(window.PP_JADWAL||[]).filter(function(j){return j.tersedia}).forEach(function(j){document.write('<script src="data/tm'+String(j.no).padStart(2,'0')+'.js"><\/script>')})</script>
 <script src="assets/app.js"></script>

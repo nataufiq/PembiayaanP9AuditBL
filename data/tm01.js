@@ -21,6 +21,18 @@ color:'#1c5fb0', icon:'map',
 komposisi:{konsep:10, kasus:5, hitung:5},
 
 /* ---------------------------------------------------------
+   MATERI INTI (tautan) — tampil sebagai daftar link di setiap
+   bahasan Ringkasan Materi. Biarkan kosong [] bila belum ada.
+   · url  : file di repositori (mis. 'materi/tm01/slide.pdf') atau
+            alamat web lengkap (Google Drive, YouTube, dll.)
+   · judul: teks link   · ket: keterangan singkat (opsional)
+   --------------------------------------------------------- */
+tautan:[
+  // {judul:'Slide TM1: Perencanaan Pembangunan', url:'materi/tm01/TM1_Perencanaan_Pembangunan.pdf', ket:'Bahan tayang dosen'},
+  // {judul:'Rekaman kelas', url:'https://drive.google.com/...', ket:'Google Drive'},
+],
+
+/* ---------------------------------------------------------
    RINGKASAN MATERI
    --------------------------------------------------------- */
 materi:[

@@ -123,15 +123,93 @@ function initLanding(){
     if(!en.isIntersecting) return;
     const el=en.target; el.classList.add('shown'); io.unobserve(el);
     $$('[data-count]',el).forEach(countUp);
-    if(el.classList.contains('timeline')) el.style.setProperty('--done',el.dataset.done||'0%');
+    if(el.classList.contains('timeline')) placeRunner(el);
+    if(el.id==='apbnFlow') flowPlay(true);
   }),{threshold:.18});
-  $$('.reveal',land).forEach(el=>io.observe(el));
+  $$('.reveal,.watch',land).forEach(el=>io.observe(el));
+  // Aliran titik di diagram APBN hanya bergerak saat diagram terlihat (hemat baterai)
+  const flowEl=$('#apbnFlow',land);
+  if(flowEl) new IntersectionObserver(es=>es.forEach(en=>flowPlay(en.isIntersecting&&flowEl.classList.contains('shown'))),{threshold:0}).observe(flowEl);
+  window.addEventListener('resize',()=>{ const t=$('#lTimeline'); if(t&&t.classList.contains('shown')) placeRunner(t,true) });
 }
 function countUp(el){
   const to=+el.dataset.count, sup=el.querySelector('sup'), dur=reduce?1:1400, t0=performance.now();
   (function f(now){ const p=Math.min(1,(now-t0)/dur), v=Math.round((1-Math.pow(1-p,4))*to);
     el.firstChild.nodeValue=v.toLocaleString('id-ID'); if(p<1) requestAnimationFrame(f); })(t0);
   if(sup) el.appendChild(sup);
+}
+
+/* ---------- 5b. LINIMASA: garis terisi & penanda berjalan ke pertemuan terakhir yang tersedia ---------- */
+function placeRunner(tl,instant){
+  const dots=$$('.tl',tl), ready=dots.filter(d=>d.classList.contains('ready')), last=ready[ready.length-1];
+  if(!last) return;
+  // offsetLeft/offsetTop dipakai (bukan getBoundingClientRect) agar tidak terpengaruh animasi translate
+  const x=last.offsetLeft+last.offsetWidth/2, y=last.offsetTop-19;   // pusat titik (25px di atas label)
+  tl.style.setProperty('--done-px',x+'px'); tl.style.setProperty('--run-y',y+'px');
+  if(instant) tl.classList.add('ran'); else setTimeout(()=>tl.classList.add('ran'),reduce?0:1500);
+}
+
+/* ---------- 5c. DIAGRAM ALUR PEMBIAYAAN APBN (SVG) ----------
+   Dua tata letak: lebar (desktop) dan tegak (HP). Titik-titik mengalir di sepanjang
+   garis memakai <animateMotion>, dijeda bila diagram tidak terlihat. */
+const FLOW = {
+  wide:{vb:'0 0 1000 450', nodes:[
+    {id:'in', x:30, y:40, w:250,h:150,t:'Pendapatan negara',l:['Perpajakan','PNBP','Hibah'],k:'blue'},
+    {id:'apbn',cx:500,cy:115,r:72,t:'APBN',l:['Anggaran negara'],k:'hub'},
+    {id:'out',x:720,y:40, w:250,h:150,t:'Belanja negara',l:['Belanja pemerintah pusat','Transfer ke daerah'],k:'blue'},
+    {id:'def',x:720,y:290,w:250,h:120,t:'Defisit',l:['Belanja > pendapatan'],k:'red'},
+    {id:'fin',x:375,y:290,w:250,h:120,t:'Pembiayaan anggaran',l:['Menutup defisit'],k:'amber'},
+    {id:'ins',x:30, y:290,w:250,h:120,t:'Instrumen utama',l:['SBN (SUN & SBSN)','Pinjaman DN & LN'],k:'amber'}],
+   edges:[
+    {d:'M280 115 L428 115',lab:'dihimpun',lx:354,ly:102,c:'blue',dur:2.4},
+    {d:'M572 115 L720 115',lab:'dibelanjakan',lx:646,ly:102,c:'blue',dur:2.4},
+    {d:'M845 190 L845 290',lab:'bila kurang',lx:858,ly:244,c:'red',dur:1.8,anchor:'start'},
+    {d:'M720 350 L625 350',lab:'ditutup',lx:672,ly:337,c:'amber',dur:1.8},
+    {d:'M280 350 L375 350',lab:'diterbitkan',lx:327,ly:337,c:'amber',dur:1.8},
+    {d:'M500 290 L500 187',lab:'masuk ke APBN',lx:512,ly:244,c:'amber',dur:1.8,anchor:'start'}]},
+  tall:{vb:'0 0 380 860', nodes:[
+    {id:'in', x:40,y:20, w:280,h:120,t:'Pendapatan negara',l:['Perpajakan · PNBP · Hibah'],k:'blue'},
+    {id:'apbn',cx:180,cy:250,r:62,t:'APBN',l:['Anggaran negara'],k:'hub'},
+    {id:'out',x:40,y:360,w:280,h:110,t:'Belanja negara',l:['Pemerintah pusat · TKD'],k:'blue'},
+    {id:'def',x:40,y:520,w:280,h:90,t:'Defisit',l:['Belanja > pendapatan'],k:'red'},
+    {id:'fin',x:40,y:660,w:280,h:90,t:'Pembiayaan anggaran',l:['Menutup defisit'],k:'amber'},
+    {id:'ins',x:40,y:790,w:280,h:60,t:'SBN · Pinjaman',l:[],k:'amber'}],
+   edges:[
+    {d:'M180 140 L180 188',c:'blue',dur:1.4},
+    {d:'M180 312 L180 360',c:'blue',dur:1.4},
+    {d:'M180 470 L180 520',c:'red',dur:1.4},
+    {d:'M180 610 L180 660',c:'amber',dur:1.4},
+    {d:'M180 790 L180 750',c:'amber',dur:1.2},
+    {d:'M320 705 C372 705 372 250 242 250',lab:'masuk ke APBN',lx:346,ly:560,c:'amber',dur:2.6,anchor:'middle',rot:true}]}
+};
+function flowSVG(L,tag){
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const nodes=L.nodes.map((n,i)=>{
+    const d=`style="--d:${(i*0.14).toFixed(2)}s"`;
+    if(n.k==='hub') return `<g class="fn hub" ${d}><circle class="hub-ring" cx="${n.cx}" cy="${n.cy}" r="${n.r+14}"/><circle class="hub-core" cx="${n.cx}" cy="${n.cy}" r="${n.r}"/>
+      <text x="${n.cx}" y="${n.cy+2}" class="ft hub-t">${esc(n.t)}</text><text x="${n.cx}" y="${n.cy+24}" class="fl hub-l">${esc(n.l[0])}</text></g>`;
+    const cx=n.x+n.w/2, top=n.y+(n.l.length?34:n.h/2+6);
+    return `<g class="fn ${n.k}" ${d}><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="18"/><rect class="fbar" x="${n.x}" y="${n.y}" width="6" height="${n.h}" rx="3"/>
+      <text x="${cx}" y="${top}" class="ft">${esc(n.t)}</text>${n.l.map((t,j)=>`<text x="${cx}" y="${top+26+j*22}" class="fl">${esc(t)}</text>`).join('')}</g>`;
+  }).join('');
+  const edges=L.edges.map((e,i)=>{
+    const id=`fe-${tag}-${i}`, begin=(0.9+i*0.18).toFixed(2);
+    const dots=[0,1,2].map(k=>`<circle r="4.5" class="fdot ${e.c}" visibility="hidden"><set attributeName="visibility" to="visible" begin="${(+begin+k*e.dur/3).toFixed(2)}s"/><animateMotion dur="${e.dur}s" begin="${(+begin+k*e.dur/3).toFixed(2)}s" repeatCount="indefinite" rotate="auto"><mpath href="#${id}"/></animateMotion></circle>`).join('');
+    const lab=e.lab?`<text x="${e.lx}" y="${e.ly}" class="flab" text-anchor="${e.anchor||'middle'}" ${e.rot?`transform="rotate(-90 ${e.lx} ${e.ly})"`:''}>${esc(e.lab)}</text>`:'';
+    return `<g class="fe ${e.c}" style="--d:${(0.5+i*0.15).toFixed(2)}s"><path id="${id}" d="${e.d}" pathLength="100"/>${lab}${dots}</g>`;
+  }).join('');
+  return `<svg class="flow-svg ${tag}" viewBox="${L.vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${edges}${nodes}</svg>`;
+}
+function buildFlow(){
+  const el=$('#apbnFlow'); if(!el) return;
+  el.innerHTML=flowSVG(FLOW.wide,'wide')+flowSVG(FLOW.tall,'tall');
+  $$('svg',el).forEach(s=>{ try{ s.pauseAnimations(); s.setCurrentTime(0) }catch(e){} });
+}
+let flowOn=false;
+function flowPlay(on){
+  if(reduce) on=false;
+  if(on===flowOn) return; flowOn=on;
+  $$('#apbnFlow svg').forEach(s=>{ try{ on?s.unpauseAnimations():s.pauseAnimations() }catch(e){} });
 }
 
 /* ---------- 6. ISI DINAMIS ---------- */
@@ -143,8 +221,8 @@ function fillData(){
   set('stTm',jadwal.length); set('stReady',ready.length); set('stSoal',soal); set('stMhs',(window.PP_MAHASISWA||[]).length);
   const tl=$('#lTimeline');
   if(tl){
-    tl.innerHTML=jadwal.map(j=>{const d=data['tm'+String(j.no).padStart(2,'0')];
-      return `<div class="tl ${d?'ready':''}"><b>TM ${j.no}</b><span>${d?(d.singkat||d.judul):'Menyusul'}</span></div>`}).join('');
+    tl.innerHTML=jadwal.map((j,i)=>{const d=data['tm'+String(j.no).padStart(2,'0')];
+      return `<div class="tl ${d?'ready':''}" style="--i:${i}"><b>TM ${j.no}</b><span>${d?(d.singkat||d.judul):'Menyusul'}</span></div>`}).join('')+'<span class="tl-runner" aria-hidden="true"></span>';
     tl.dataset.done=(jadwal.length>1?(ready.length? (Math.max(...ready.map(r=>r.no))-1)/(jadwal.length-1)*100:0):0)+'%';
   }
   const tmList=$('#heroTm'); if(tmList) tmList.textContent=ready.length+' dari '+jadwal.length;
@@ -153,5 +231,5 @@ function fillData(){
 /* ---------- MULAI ---------- */
 document.addEventListener('click',e=>{ if(e.target.closest('[data-theme-toggle]')) PPTheme.toggle(); });
 document.addEventListener('pp:intro-done',()=>{ const l=$('#landing'); if(l) requestAnimationFrame(()=>l.classList.add('is-in')); });
-fillData(); initLanding(); runIntro();
+fillData(); buildFlow(); initLanding(); runIntro();
 })();

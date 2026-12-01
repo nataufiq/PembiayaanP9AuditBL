@@ -98,6 +98,7 @@ const ICONS = {
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   download:'<path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M5 19.5h14"/>',
+  video:'<rect x="3" y="5.5" width="13" height="13" rx="3"/><path d="M16 10.5l5-3v9l-5-3z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   pencil:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   trash:'<path d="M4.5 7h15M10 11v6M14 11v6"/><path d="M6 7l1 12.5h10L18 7M9 7V4.5h6V7"/>',
@@ -168,14 +169,14 @@ const API = {
   setToken(t){ this.token=t; store.set(KEY.token,t) }
 };
 /** Salinan data server di memori; diisi oleh sync() */
-const REMOTE = {attempts:[], progress:[], akt:[], last:0, loaded:false};
+const REMOTE = {attempts:[], progress:[], akt:[], konten:[], last:0, loaded:false};
 /** Ambil ulang data dari server (dibatasi tiap 10 detik kecuali dipaksa) */
 async function sync(force){
   if(!API.online||!API.token) return;
   if(!force&&REMOTE.loaded&&Date.now()-REMOTE.last<10000) return;
   await flushPending();
-  const [a,p,k]=await Promise.all([API.call('attempts'),API.call('progress'),API.call('aktivitas')]);
-  REMOTE.attempts=a.items; REMOTE.progress=p.items; REMOTE.akt=k.items; REMOTE.last=Date.now(); REMOTE.loaded=true;
+  const [a,p,k,c]=await Promise.all([API.call('attempts'),API.call('progress'),API.call('aktivitas'),API.call('konten'),fetchNotif()]);
+  REMOTE.attempts=a.items; REMOTE.progress=p.items; REMOTE.akt=k.items; REMOTE.konten=c.items; REMOTE.last=Date.now(); REMOTE.loaded=true;
 }
 /** Hasil paket yang gagal terkirim disimpan dulu, lalu dikirim ulang saat sync */
 async function flushPending(){
@@ -215,22 +216,68 @@ function scoreOf(answers,n){
 }
 
 /* ---------- I. NOTIFIKASI ---------- */
+/* Dua sumber: notifikasi lokal (hasil tindakan sendiri, tersimpan di browser) dan
+   notifikasi server (dari admin: video/materi baru untuk semua, poin aktivitas untuk diri sendiri). */
 const notifKey = () => KEY.notif+userKey();
+const hideKey = () => KEY.notif+'hide.'+userKey();
 const getNotifs = () => store.get(notifKey(),[]);
+const SN = {items:[], lastRead:0, poll:null};                 // notifikasi server
+function serverNotifs(){
+  const hidden=store.get(hideKey(),0);
+  return SN.items.filter(n=>n.id>hidden).map(n=>({text:n.teks,type:n.tipe==='poin'?'trophy':n.tipe,t:n.t,read:n.id<=SN.lastRead,link:n.link,server:true,id:n.id}));
+}
+const allNotifs = () => [...serverNotifs(),...getNotifs()].sort((a,b)=>b.t-a.t);
 function pushNotif(text,type='info'){ const list=getNotifs(); list.unshift({text,type,t:Date.now(),read:false}); store.set(notifKey(),list.slice(0,30)); renderBell(true); }
+/** Ambil notifikasi server; bunyikan lonceng bila ada yang baru */
+async function fetchNotif(){
+  if(!API.online||!API.token||!S.user) return;
+  try{
+    const before=new Set(SN.items.map(n=>n.id)), r=await API.call('notif');
+    SN.items=r.items; SN.lastRead=r.lastRead;
+    const fresh=r.items.filter(n=>!before.has(n.id)&&n.id>r.lastRead);
+    renderBell(before.size>0&&fresh.length>0);
+    if(before.size>0&&fresh.length===1) toast(fresh[0].teks);
+    if(!$('#notifPanel').hidden) renderNotifList();
+  }catch(e){ if(e.status===401) handleApiError(e) }
+}
+/** Periksa notifikasi baru setiap 90 detik selama tab terbuka & terlihat */
+function startNotifPoll(){
+  clearInterval(SN.poll);
+  if(!API.online) return;
+  SN.poll=setInterval(()=>{ if(document.visibilityState==='visible') fetchNotif() },90000);
+}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&S.user) fetchNotif() });
 function renderBell(animate){
-  const unread=getNotifs().filter(n=>!n.read).length, b=$('#bellBadge');
+  const unread=allNotifs().filter(n=>!n.read).length, b=$('#bellBadge');
   b.hidden=!unread; b.textContent=unread>9?'9+':unread;
   if(animate){const bell=$('#bellBtn');bell.classList.remove('ring');void bell.offsetWidth;bell.classList.add('ring')}
 }
+const NOTIF_ICO = {trophy:'trophy',play:'check',video:'video',tautan:'book',info:'info'};
 function renderNotifList(){
-  const list=getNotifs();
-  $('#notifList').innerHTML = list.length ? list.map(n=>`<li class="notif-item ${n.type} ${n.read?'':'unread'}"><span class="notif-ico">${icon(n.type==='trophy'?'trophy':n.type==='play'?'check':'info')}</span><div><p>${esc(n.text)}</p><time>${relTime(n.t)}</time></div></li>`).join('') : `<li class="notif-empty">Belum ada notifikasi.</li>`;
+  const list=allNotifs();
+  $('#notifList').innerHTML = list.length ? list.map(n=>{
+    const body=`<span class="notif-ico">${icon(NOTIF_ICO[n.type]||'info')}</span><div><p>${esc(n.text)}</p><time>${relTime(n.t)}${n.server?' · dari admin':''}</time></div>`;
+    return `<li class="notif-item ${n.type} ${n.read?'':'unread'}">${n.link?`<button class="notif-link" data-nlink="${esc(n.link)}">${body}</button>`:body}</li>`;
+  }).join('') : `<li class="notif-empty">Belum ada notifikasi.</li>`;
 }
 function toggleNotif(force){
   const p=$('#notifPanel'); if(!p) return; const open=force!==undefined?force:p.hidden;
   p.hidden=!open; $('#bellBtn').setAttribute('aria-expanded',open);
-  if(open){ renderNotifList(); store.set(notifKey(),getNotifs().map(n=>({...n,read:true}))); renderBell(); }
+  if(open){
+    renderNotifList(); store.set(notifKey(),getNotifs().map(n=>({...n,read:true})));
+    const maxId=Math.max(0,...SN.items.map(n=>n.id));
+    if(maxId>SN.lastRead){ SN.lastRead=maxId; API.call('notif',{method:'POST',body:{last_id:maxId}}).catch(()=>{}) }
+    renderBell();
+  }
+}
+/** Buka tujuan notifikasi: "akt", "video:3", "learn:3" */
+function openNotifLink(link){
+  toggleNotif(false);
+  if(!leaveQuizOk()) return;
+  const [k,v]=link.split(':');
+  if(k==='akt') return setTab('akt');
+  if(k==='video'){ setNav('video'); S.video={tm:+v,idx:0,play:false}; return viewVideoTm() }
+  if(k==='learn'){ const t=tmById('tm'+String(v).padStart(2,'0')); if(t&&t.ready){ setNav('learn'); return openReader(t.id,0) } return setTab('learn') }
 }
 
 /* ---------- J. JAM ---------- */
@@ -469,7 +516,7 @@ function viewTm(tmId){
   <button class="btn-text back" data-act="home">${icon('back')}Semua pertemuan</button>
   <header class="cat-hero" style="--c:${c.color}">
     <span class="cat-ico">${icon(c.icon)}</span>
-    <div><p class="eyebrow" style="color:${c.color};margin-bottom:6px">${esc(tmLabel(c))}${c.sumber?' · '+esc(c.sumber):''}</p><h1 style="font-size:clamp(26px,3vw,34px)">${esc(c.judul)}</h1><p class="lead" style="margin-top:6px">${esc(c.desc||'')}</p><button class="btn btn-ghost" style="margin-top:14px" data-learn="${c.id}" data-li="0">${icon('book')}Baca ringkasan materi</button></div>
+    <div><p class="eyebrow" style="color:${c.color};margin-bottom:6px">${esc(tmLabel(c))}${c.sumber?' · '+esc(c.sumber):''}</p><h1 style="font-size:clamp(26px,3vw,34px)">${esc(c.judul)}</h1><p class="lead" style="margin-top:6px">${esc(c.desc||'')}</p><span class="hero-btns"><button class="btn btn-ghost" data-learn="${c.id}" data-li="0">${icon('book')}Baca ringkasan materi</button>${videosOf(c.no).length?`<button class="btn btn-ghost" data-vtm="${c.no}">${icon('video')}Tonton rekaman (${videosOf(c.no).length})</button>`:''}</span></div>
   </header>
   <div class="class-meter">${icon('users')}<span>${part} dari ${ROSTER.length} mahasiswa sudah mengerjakan di perangkat ini</span><div class="learn-bar"><span style="width:${ROSTER.length?part/ROSTER.length*100:0}%"></span></div></div>
   <section class="pkg-grid" aria-label="Paket soal">
@@ -724,6 +771,7 @@ function viewLearn(){
     <h1>Pelajari dulu, lalu latihan.</h1>
     <p class="lead">Materi setiap pertemuan dibagi per bahasan. Baca satu bahasan, tekan Lanjut, dan ulangi sampai selesai. Tombol panah ← → di keyboard juga bisa dipakai.</p>
   </div></header>
+  ${isAdmin()?kontenPanel('tautan'):''}
   <section class="cat-grid" aria-label="Materi per pertemuan">
     ${READY.map((c,i)=>{const n=(c.materi||[]).length, r=Math.min(n,(prog[c.id]??-1)+1);
       return `<button class="cat-card learn-card" style="--c:${c.color};animation-delay:${i*60}ms;min-height:0" data-learn="${c.id}" data-li="${r>=n?0:r}">
@@ -734,6 +782,34 @@ function viewLearn(){
       </button>`}).join('')}
   </section>
   ${lockedGrid()}`);
+}
+/* Materi inti: daftar tautan (file di repositori atau alamat web) dari tm.tautan */
+function safeUrl(u){
+  u=String(u||'').trim();
+  if(/^https?:\/\//i.test(u)) return u;                       // alamat web
+  if(/^[\w\-./%]+$/.test(u)&&!u.startsWith('//')&&!u.includes('..')) return u;  // file di repositori
+  return null;                                                 // tolak javascript:, data:, dll.
+}
+function linkKind(u){
+  const x=u.toLowerCase();
+  if(/youtu\.?be/.test(x)) return ['Video','play'];
+  if(/drive\.google|docs\.google/.test(x)) return ['Google Drive','doc'];
+  const ext=(x.split('?')[0].match(/\.([a-z0-9]+)$/)||[])[1]||'';
+  return ({pdf:['PDF','doc'],ppt:['PowerPoint','doc'],pptx:['PowerPoint','doc'],doc:['Word','doc'],docx:['Word','doc'],xls:['Excel','chart'],xlsx:['Excel','chart'],csv:['CSV','chart'],mp4:['Video','play'],zip:['ZIP','download']})[ext]||[/^https?:/.test(x)?'Tautan':'File','arrow'];
+}
+/** Daftar Materi inti; tampil di setiap bahasan (animasi hanya di bahasan pertama) */
+function linksHTML(tm,animate){
+  const list=[...(tm.tautan||[]),...kontenOf('tautan',tm.no)].map(l=>({...l,href:safeUrl(l.url)})).filter(l=>l.href&&l.judul);
+  if(!list.length) return '';
+  return `<section class="core-links${animate?'':' still'}" aria-label="Materi inti ${esc(tmLabel(tm))}">
+    <div class="panel-head"><h3>${icon('book')}Materi inti</h3><span>${list.length} tautan · dibuka di tab baru</span></div>
+    <ul>${list.map((l,i)=>{const [kind,ic]=linkKind(l.href);return `<li style="animation-delay:${120+i*60}ms">
+      <a href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">
+        <span class="cl-ico">${icon(ic)}</span>
+        <span class="cl-txt"><b>${esc(l.judul)}</b><small>${esc(kind)}${l.ket&&l.ket.toLowerCase()!==kind.toLowerCase()?' · '+esc(l.ket):''}</small></span>
+        <span class="cl-go">${icon('arrow')}</span>
+      </a></li>`}).join('')}</ul>
+  </section>`;
 }
 function openReader(tm,i){ S.reader={tm,i:0,dir:1}; gotoSlide(i||0) }
 function gotoSlide(i){
@@ -757,6 +833,7 @@ function gotoSlide(i){
       </div>
       <figure class="rfig"><div class="fig">${figHTML(s.fig)}</div>${s.key?`<figcaption><span>Ingat</span>${esc(s.key)}</figcaption>`:''}</figure>
     </article>
+    ${linksHTML(c,i===0)}
     <nav class="reader-nav" aria-label="Navigasi bahasan">
       <button class="btn btn-ghost" data-lnav="-1" ${i===0?'disabled':''}>${icon('back')}Sebelumnya</button>
       ${last?`<button class="btn btn-primary" data-tm="${c.id}">Mulai latihan soal ${icon('arrow')}</button>`:`<button class="btn btn-primary" data-lnav="1">Lanjut ${icon('arrow')}</button>`}
@@ -764,6 +841,147 @@ function gotoSlide(i){
   </section>`);
 }
 function stepReader(d){ if(S.reader) gotoSlide(S.reader.i+d) }
+
+/* M8. VIDEO REKAMAN — embed YouTube per pertemuan (data/video.js)
+   Pemutar baru dimuat saat tombol putar ditekan (hemat kuota & lebih cepat). */
+S.video = {tm:null, idx:0, play:false};
+/** Ambil ID video / playlist dan detik mulai dari berbagai bentuk link YouTube */
+function ytParse(url){
+  let u; try{ u=new URL(String(url).trim()) }catch(e){ return null }
+  if(!/(^|\.)youtube(-nocookie)?\.com$|^youtu\.be$/.test(u.hostname)) return null;
+  let id=null; const p=u.pathname.split('/').filter(Boolean);
+  if(u.hostname==='youtu.be') id=p[0];
+  else if(p[0]==='watch') id=u.searchParams.get('v');
+  else if(['embed','live','shorts','v'].includes(p[0])) id=p[1];
+  const list=u.searchParams.get('list'); const okId=/^[\w-]{11}$/.test(id||'');
+  if(!okId&&!(list&&/^[\w-]+$/.test(list))) return null;
+  const t=u.searchParams.get('t')||u.searchParams.get('start')||'';
+  const sec=/^\d+$/.test(t)?+t:(()=>{const m=t.match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/);return m?((+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0)):0})();
+  return {id:okId?id:null,list:list&&/^[\w-]+$/.test(list)?list:null,start:sec};
+}
+const ytThumb = v => v.id?`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`:'';
+function ytEmbed(v){
+  const q=new URLSearchParams({autoplay:'1',rel:'0',modestbranding:'1',playsinline:'1'}); if(v.start) q.set('start',v.start);
+  if(v.id){ if(v.list) q.set('list',v.list); return `https://www.youtube-nocookie.com/embed/${v.id}?${q}` }
+  q.set('list',v.list); return `https://www.youtube-nocookie.com/embed/videoseries?${q}`;
+}
+/** Daftar video valid per nomor pertemuan */
+/** Konten dari panel admin (database) untuk jenis & pertemuan tertentu */
+const kontenOf = (jenis,no) => (API.online?REMOTE.konten:[]).filter(k=>k.jenis===jenis&&k.tm===no);
+function videosOf(no){ return [...((window.PP_VIDEO||{})[no]||[]),...kontenOf('video',no)].map(v=>({...v,yt:ytParse(v.url)})).filter(v=>v.yt&&v.judul) }
+const tmTitle = no => { const t=TMS.find(x=>x.no===no); return t&&t.ready?t.judul:((t&&t.judul&&t.judul!=='Materi menyusul')?t.judul:'') };
+function viewVideo(){
+  setCrumb('<b>Video Rekaman</b>');
+  const items=TMS.map(t=>({no:t.no,color:t.ready?t.color:'#6b768a',judul:tmTitle(t.no),vids:videosOf(t.no)}));
+  const ready=items.filter(x=>x.vids.length), rest=items.filter(x=>!x.vids.length);
+  mount(`<header class="page-head"><div>
+    <p class="eyebrow">Video Rekaman · per pertemuan</p>
+    <h1>Tonton ulang rekaman kelas.</h1>
+    <p class="lead">Rekaman materi setiap pertemuan, diputar langsung dari YouTube. Pilih pertemuan untuk mulai menonton.</p>
+  </div></header>
+  ${isAdmin()?kontenPanel('video'):''}
+  ${ready.length?`<section class="vid-grid" aria-label="Pertemuan dengan rekaman">${ready.map((x,i)=>`
+    <button class="vid-card" style="--c:${x.color};animation-delay:${i*60}ms" data-vtm="${x.no}">
+      <span class="vid-cover">${x.vids[0].yt.id?`<img src="${ytThumb(x.vids[0].yt)}" alt="" loading="lazy" onerror="this.remove()">`:''}<span class="vid-play">${icon('play')}</span><span class="vid-count">${x.vids.length} video</span></span>
+      <span class="vid-body"><span class="tm-no">TM ${x.no}</span><b>${esc(x.judul||'Pertemuan '+x.no)}</b><small>${esc(x.vids[0].judul)}${x.vids.length>1?` dan ${x.vids.length-1} lainnya`:''}</small></span>
+    </button>`).join('')}</section>`
+  :`<div class="empty">${icon('video')}<p>Belum ada video rekaman. Rekaman akan muncul di sini setelah diunggah.</p></div>`}
+  ${rest.length?`<p class="section-label">Rekaman menyusul</p><div class="locked-grid">${rest.map(x=>`<div class="cat-card locked" style="padding:16px;gap:10px;animation:none" aria-disabled="true"><div class="cat-top"><span class="tm-no" style="--c:#6b768a">TM ${x.no}</span>${icon('video','')}</div><h2>${esc(x.judul||'Pertemuan '+x.no)}</h2></div>`).join('')}</div>`:''}`);
+}
+function viewVideoTm(){
+  const no=S.video.tm, vids=videosOf(no), t=TMS.find(x=>x.no===no)||{color:'#1c5fb0'};
+  if(!vids.length){ S.video.tm=null; return viewVideo() }
+  S.video.idx=Math.max(0,Math.min(vids.length-1,S.video.idx));
+  const v=vids[S.video.idx];
+  setCrumb(`Video Rekaman / <b>Pertemuan ${no}</b>`);
+  mount(`<section class="vid-page" style="--c:${t.ready?t.color:'#1c5fb0'}">
+    <button class="btn-text back" data-act="vback">${icon('back')}Semua rekaman</button>
+    <div class="vid-layout">
+      <div class="vid-main">
+        <div class="player" id="player"></div>
+        <div class="vid-info">
+          <p class="eyebrow" style="color:var(--c)">Pertemuan ${no}${tmTitle(no)?' · '+esc(tmTitle(no)):''}</p>
+          <h1>${esc(v.judul)}</h1>
+          ${v.ket?`<p class="lead">${esc(v.ket)}</p>`:''}
+          <div class="vid-actions">
+            ${t.ready?`<button class="btn btn-ghost" data-learn="${t.id}" data-li="0">${icon('book')}Ringkasan materi</button><button class="btn btn-ghost" data-tm="${t.id}">${icon('grid')}Latihan soal</button>`:''}
+            <a class="btn btn-ghost" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${icon('arrow')}Buka di YouTube</a>
+          </div>
+        </div>
+      </div>
+      <aside class="playlist" aria-label="Daftar video pertemuan ${no}">
+        <p class="panel-head"><b>Daftar putar</b><span>${vids.length} video</span></p>
+        <ol>${vids.map((x,i)=>`<li><button class="pl-item ${i===S.video.idx?'cur':''}" data-vidx="${i}" ${i===S.video.idx?'aria-current="true"':''}>
+          <span class="pl-thumb">${x.yt.id?`<img src="${ytThumb(x.yt)}" alt="" loading="lazy" onerror="this.remove()">`:icon('video')}${i===S.video.idx?`<span class="pl-now">Diputar</span>`:''}</span>
+          <span class="pl-txt"><b>${esc(x.judul)}</b>${x.ket?`<small>${esc(x.ket)}</small>`:''}</span></button></li>`).join('')}</ol>
+      </aside>
+    </div>
+  </section>`);
+  mountPlayer();
+}
+/** Pasang sampul (sebelum diputar) atau iframe YouTube (setelah tombol putar ditekan) */
+function mountPlayer(){
+  const box=$('#player'); if(!box) return;
+  const v=videosOf(S.video.tm)[S.video.idx]; if(!v) return;
+  box.innerHTML=S.video.play
+    ? `<iframe src="${esc(ytEmbed(v.yt))}" title="${esc(v.judul)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`
+    : `<button class="player-cover" data-vplay="1" aria-label="Putar video ${esc(v.judul)}">${v.yt.id?`<img src="${ytThumb(v.yt)}" alt="" onerror="this.remove()">`:''}<span class="vid-play big">${icon('play')}</span></button>`;
+}
+
+/* M9. PANEL ADMIN KONTEN — video rekaman (menu Video) & materi inti (menu Ringkasan)
+   Disimpan di tabel `konten` lewat /api/konten. Hanya link yang disimpan. */
+S.konten = {edit:null};
+const KONTEN_LBL = {video:{judul:'Kelola video rekaman',url:'Link YouTube',ph:'https://youtu.be/…',ket:'mis. Sesi 30 November 2026',ico:'video'},
+                    tautan:{judul:'Kelola materi inti',url:'Link materi',ph:'https://drive.google.com/…',ket:'mis. Bahan tayang dosen',ico:'book'}};
+function kontenPanel(jenis){
+  const L=KONTEN_LBL[jenis], mine=REMOTE.konten.filter(k=>k.jenis===jenis);
+  const ed=S.konten.edit?mine.find(k=>k.id===S.konten.edit):null;
+  const defTm=ed?ed.tm:(READY.length?Math.max(...READY.map(t=>t.no)):1);
+  return `<form class="panel konten-form" id="kontenForm" data-jenis="${jenis}" autocomplete="off">
+    <div class="panel-head"><h3>${icon(L.ico)}${ed?'Ubah '+(jenis==='video'?'video':'link'):L.judul}</h3><span>${jenis==='video'?'Unggah ke YouTube (Unlisted), lalu tempel link-nya':'Tempel link Google Drive, PDF, atau situs lain'}</span></div>
+    <div class="konten-grid">
+      <div class="field"><label for="kTm">Pertemuan</label><select id="kTm">${TMS.map(t=>`<option value="${t.no}" ${t.no===defTm?'selected':''}>Pertemuan ${t.no}${tmTitle(t.no)?' · '+esc(tmTitle(t.no)):''}</option>`).join('')}</select></div>
+      <div class="field"><label for="kJudul">Judul</label><input id="kJudul" maxlength="150" value="${ed?esc(ed.judul):''}" placeholder="${jenis==='video'?'mis. Rekaman kelas TM1':'mis. Slide TM1: Perencanaan Pembangunan'}"></div>
+      <div class="field"><label for="kUrl">${L.url}</label><input id="kUrl" type="url" inputmode="url" maxlength="600" value="${ed?esc(ed.url):''}" placeholder="${L.ph}"></div>
+      <div class="field"><label for="kKet">Keterangan <span class="opt-lbl">(opsional)</span></label><input id="kKet" maxlength="150" value="${ed?esc(ed.ket):''}" placeholder="${L.ket}"></div>
+    </div>
+    <p class="field-err" id="kErr" role="alert"></p>
+    <div class="akt-actions">${ed?`<button class="btn btn-ghost" type="button" data-act="k-cancel">Batal</button>`:''}<button class="btn btn-primary" type="submit">${icon(ed?'check':'plus')}${ed?'Simpan perubahan':'Tambahkan'}</button></div>
+    ${mine.length?`<div class="table-wrap konten-table"><table><thead><tr><th class="c">TM</th><th>Judul</th><th>Link</th><th class="c">Aksi</th></tr></thead><tbody>
+      ${mine.slice().sort((a,b)=>a.tm-b.tm||a.t-b.t).map(k=>`<tr class="${S.konten.edit===k.id?'me':''}"><td class="c">${k.tm}</td><td><b>${esc(k.judul)}</b>${k.ket?`<small class="muted" style="display:block">${esc(k.ket)}</small>`:''}</td>
+        <td class="k-url"><a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer">${esc(k.url.replace(/^https?:\/\//,''))}</a></td>
+        <td class="c"><div class="row-act"><button type="button" class="icon-btn" data-k-edit="${k.id}" aria-label="Ubah ${esc(k.judul)}">${icon('pencil')}</button><button type="button" class="icon-btn danger" data-k-del="${k.id}" aria-label="Hapus ${esc(k.judul)}">${icon('trash')}</button></div></td></tr>`).join('')}
+    </tbody></table></div>`:`<p class="konten-empty">Belum ada ${jenis==='video'?'video':'link materi'} yang ditambahkan dari panel ini.${jenis==='tautan'?' Link tampil di setiap bahasan Ringkasan Materi pertemuan tersebut.':''}</p>`}
+  </form>`;
+}
+function rerenderKonten(){ if(S.tab==='video'&&!S.video.tm) viewVideo(); else if(S.tab==='learn'&&!S.reader) viewLearn(); }
+async function kontenSubmit(form){
+  if(!isAdmin()) return;
+  const jenis=form.dataset.jenis, tm=+$('#kTm').value, judul=$('#kJudul').value.trim(), url=$('#kUrl').value.trim(), ket=$('#kKet').value.trim();
+  const err=m=>{$('#kErr').textContent=m};
+  if(!judul) return err('Judul wajib diisi.');
+  if(!/^https?:\/\//i.test(url)) return err('Tempel link lengkap yang diawali https://');
+  if(jenis==='video'&&!ytParse(url)) return err('Link YouTube tidak dikenali. Salin dari tombol Bagikan di YouTube.');
+  const btn=form.querySelector('button[type=submit]'); btn.disabled=true; btn.classList.add('is-busy');
+  try{
+    if(S.konten.edit){
+      const r=await API.call('konten',{method:'PUT',body:{id:S.konten.edit,jenis,tm,judul,url,ket}});
+      const i=REMOTE.konten.findIndex(x=>x.id===r.item.id); if(i>=0) REMOTE.konten[i]=r.item; toast('Perubahan disimpan.');
+    } else {
+      const r=await API.call('konten',{method:'POST',body:{jenis,tm,judul,url,ket}});
+      REMOTE.konten.push(r.item); toast(`${jenis==='video'?'Video':'Link'} ditambahkan ke Pertemuan ${tm}.`);
+    }
+    S.konten.edit=null; rerenderKonten();
+  }catch(e){ if(!handleApiError(e)) err(e.message) }
+  finally{ const b2=$('#kontenForm button[type=submit]'); if(b2){ b2.disabled=false; b2.classList.remove('is-busy') } }
+}
+async function kontenDelete(id){
+  const k=REMOTE.konten.find(x=>x.id===id); if(!k) return;
+  if(!confirm(`Hapus "${k.judul}" dari Pertemuan ${k.tm}?`)) return;
+  try{ await API.call('konten?id='+encodeURIComponent(id),{method:'DELETE'}); REMOTE.konten=REMOTE.konten.filter(x=>x.id!==id); if(S.konten.edit===id) S.konten.edit=null; toast('Konten dihapus.'); rerenderKonten() }
+  catch(e){ handleApiError(e) }
+}
+document.addEventListener('submit',e=>{ if(e.target.id==='kontenForm'){ e.preventDefault(); kontenSubmit(e.target); } });
 
 /* M7. AKTIVITAS — poin keaktifan per pertemuan (satu rekaman bisa berisi beberapa poin)
    ---------------------------------------------------------
@@ -901,7 +1119,7 @@ function leaveQuizOk(){
 function setTab(tab){
   if(!leaveQuizOk()) return;
   // Mode online: ambil data terbaru dulu untuk halaman yang memakai data kelas
-  if(API.online&&['home','board','rekap','akt'].includes(tab)&&(!REMOTE.loaded||Date.now()-REMOTE.last>10000)){
+  if(API.online&&['home','learn','video','board','rekap','akt'].includes(tab)&&(!REMOTE.loaded||Date.now()-REMOTE.last>10000)){
     setNav(tab); mount(`<div class="loading">${icon('clock')}Memuat data kelas…</div>`);
     sync().then(()=>{ renderProfile(); renderTab(tab) }).catch(e=>{ if(!handleApiError(e,'Gagal memuat data')) renderTab(tab) });
     return;
@@ -912,7 +1130,8 @@ function renderTab(tab){
   setNav(tab); S.reader=null;
   if(tab==='rekap'&&S.role!=='tutor') tab='home';
   setNav(tab);
-  ({home:viewHome,learn:viewLearn,board:viewBoard,rekap:viewRekap,akt:viewAkt})[tab]();
+  if(tab==='video') S.video.tm=null;
+  ({home:viewHome,learn:viewLearn,board:viewBoard,rekap:viewRekap,akt:viewAkt,video:viewVideo})[tab]();
 }
 document.addEventListener('click',e=>{
   const el=e.target.closest('button,[data-act]');
@@ -924,6 +1143,13 @@ document.addEventListener('click',e=>{
   if(d.go==='landing') return showLanding();
   if(el.closest('#gate,#landing,#pinDlg')) return;
   if(d.role) return switchRole(d.role);
+  // Panel admin konten (video & materi inti)
+  if(d.kEdit&&isAdmin()){ S.konten.edit=d.kEdit; rerenderKonten(); setTimeout(()=>{const f=$('#kontenForm'); f&&f.scrollIntoView({behavior:'smooth',block:'center'})},50); return }
+  if(d.kDel&&isAdmin()) return kontenDelete(d.kDel);
+  // Menu Video Rekaman
+  if(d.vtm){ if(!leaveQuizOk()) return; setNav('video'); S.video={tm:+d.vtm,idx:+(d.vidx||0),play:false}; return viewVideoTm() }
+  if(d.vidx!==undefined&&S.video.tm){ S.video.idx=+d.vidx; S.video.play=true; return viewVideoTm() }
+  if(d.vplay!==undefined){ S.video.play=true; return mountPlayer() }
   // Menu Aktivitas
   if(d.aktTm){ S.akt.tm=d.aktTm; return viewAkt() }
   if(d.aktRow){ const r=$(`[data-akt-detail="${d.aktRow}"]`); if(r){ r.hidden=!r.hidden; el.setAttribute('aria-expanded',!r.hidden) } return }
@@ -942,11 +1168,14 @@ document.addEventListener('click',e=>{
   if(d.board){ const [c,p]=d.board.split(':'); S.board={mode:'pkg',tm:c,pkg:+p}; return setTab('board') }
   if(el.id==='nextBtn') return nextQ();
   if(el.id==='bellBtn') return toggleNotif();
-  if(el.id==='notifClear'){ store.set(notifKey(),[]); renderNotifList(); renderBell(); return }
+  if(d.nlink) return openNotifLink(d.nlink);
+  if(el.id==='notifClear'){ store.set(notifKey(),[]); store.set(hideKey(),Math.max(store.get(hideKey(),0),...SN.items.map(n=>n.id))); renderNotifList(); renderBell(); return }
   switch(d.act){
     case 'home': return viewHome();
     case 'quit': if(leaveQuizOk()) viewTm(S.view.tm||READY[0].id); return;
     case 'csv': return downloadCSV();
+    case 'vback': S.video.tm=null; return viewVideo();
+    case 'k-cancel': S.konten.edit=null; return rerenderKonten();
     case 'akt-cancel': S.akt.edit=null; return viewAkt();
     case 'review': { const r=$('#review'); r.hidden=false; window.scrollTo({top:r.offsetTop-80,behavior:'smooth'}); return }
     case 'logout': if(!leaveQuizOk()) return; return forceRelogin();
@@ -1032,7 +1261,7 @@ let clockId=null;
 /** Keluar: hapus sesi lalu kembali ke halaman depan / gerbang */
 function forceRelogin(msg){
   stopTimer(); S.quiz=null; store.set(KEY.user,null); store.set(KEY.role,'mahasiswa'); API.setToken(null);
-  S.user=null; S.role='mahasiswa'; REMOTE.loaded=false; toggleNotif(false);
+  S.user=null; S.role='mahasiswa'; REMOTE.loaded=false; SN.items=[]; SN.lastRead=0; clearInterval(SN.poll); toggleNotif(false);
   if(msg){ showGate(); $('#gateErr').textContent=msg } else boot();
 }
 function boot(){
@@ -1040,7 +1269,7 @@ function boot(){
   if(API.online&&!API.token){ forceRelogin('Silakan masuk lagi untuk menyambungkan akunmu ke database.'); return; }
   if(!API.online&&S.user.admin){ S.user={...S.user,admin:false} }
   $('#gate').hidden=true; $('#landing').hidden=true; $('#app').hidden=false;
-  notifyNewTm(); renderProfile(); renderBell();
+  notifyNewTm(); renderProfile(); renderBell(); startNotifPoll();
   tickClock(); if(!clockId) clockId=setInterval(tickClock,1000);
   setTab('home');
 }

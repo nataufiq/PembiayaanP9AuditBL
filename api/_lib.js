@@ -48,6 +48,17 @@ export function ensureSchema(){
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ)`;
     // Kolom poin (jumlah poin per rekaman). Rekaman lama otomatis bernilai 1.
     await sql`ALTER TABLE aktivitas ADD COLUMN IF NOT EXISTS poin INT NOT NULL DEFAULT 1`;
+    // Konten yang dikelola admin dari website: video YouTube & link materi inti
+    await sql`CREATE TABLE IF NOT EXISTS konten (
+      id BIGSERIAL PRIMARY KEY, jenis TEXT NOT NULL CHECK (jenis IN ('video','tautan')),
+      tm INT NOT NULL, judul TEXT NOT NULL, url TEXT NOT NULL, ket TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ)`;
+    // Notifikasi dari server: nim NULL = untuk semua mahasiswa, nim terisi = untuk satu mahasiswa
+    await sql`CREATE TABLE IF NOT EXISTS notif (
+      id BIGSERIAL PRIMARY KEY, nim TEXT, tipe TEXT NOT NULL, teks TEXT NOT NULL,
+      link TEXT NOT NULL DEFAULT '', ref TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+    await sql`CREATE INDEX IF NOT EXISTS notif_ref_idx ON notif (ref)`;
+    await sql`CREATE TABLE IF NOT EXISTS notif_read (nim TEXT PRIMARY KEY, last_id BIGINT NOT NULL DEFAULT 0)`;
   })().catch(e => { _ready = null; throw e; });
   return _ready;
 }
@@ -141,3 +152,11 @@ export const isTm = v => typeof v === 'string' && /^tm(0[1-9]|1[0-4])$/.test(v);
 export const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 export function need(cond, msg){ if (!cond) throw new HttpError(400, msg); }
 export function nameOf(nim){ return config().byNim.get(nim)?.nama || nim; }
+
+/* ---------- Notifikasi ---------- */
+/** Buat notifikasi. nim = null → untuk semua mahasiswa. ref menautkan notifikasi ke datanya
+    (mis. "akt:12") agar ikut diperbarui/dihapus saat datanya berubah. */
+export async function notify({ nim = null, tipe, teks, link = '', ref = null }){
+  await db()`INSERT INTO notif (nim, tipe, teks, link, ref) VALUES (${nim}, ${tipe}, ${teks.slice(0, 300)}, ${link}, ${ref})`;
+}
+export async function unnotify(ref){ await db()`DELETE FROM notif WHERE ref = ${ref}`; }

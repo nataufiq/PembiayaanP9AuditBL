@@ -209,6 +209,62 @@ html{transition:background-color .3s}
 .gate .gate-art{background:radial-gradient(90% 70% at 90% 10%,rgba(29,108,240,.45),transparent 60%),linear-gradient(160deg,var(--hero-1),#0c2f7a)}
 .gate{animation:fadeIn .5s ease both}
 
+/* ---------- 4b. DIAGRAM ALUR APBN ---------- */
+.flow{position:relative;padding:clamp(16px,3vw,32px);border-radius:var(--r-xl);background:var(--surface);border:1px solid var(--line);overflow:hidden}
+.flow::before{content:"";position:absolute;inset:0;background-image:radial-gradient(color-mix(in oklab,var(--ink) 9%,transparent) 1px,transparent 1px);background-size:22px 22px;pointer-events:none}
+.flow-svg{position:relative;display:block;width:100%;height:auto;overflow:visible}
+.flow-svg.tall{display:none;max-width:420px;margin:0 auto}
+.fn rect{fill:var(--surface-2);stroke:var(--line-2);stroke-width:1.5}
+.fn .fbar{stroke:none}
+.fn.blue .fbar{fill:var(--accent)} .fn.red .fbar{fill:var(--bad)} .fn.amber .fbar{fill:var(--amber)}
+.ft{font:700 19px var(--display);fill:var(--ink);text-anchor:middle;letter-spacing:-.01em}
+.fl{font:500 14px var(--font);fill:var(--ink-2);text-anchor:middle}
+.hub-core{fill:var(--accent)} .hub-ring{fill:none;stroke:var(--accent);stroke-opacity:.25;stroke-width:2;stroke-dasharray:4 8;transform-box:fill-box;transform-origin:center;animation:hubspin 18s linear infinite}
+@keyframes hubspin{to{transform:rotate(360deg)}}
+.hub-t{fill:#fff;font-size:26px} .hub-l{fill:rgba(255,255,255,.8);font-size:13px}
+.fe path{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}
+.fe.blue path{stroke:color-mix(in oklab,var(--accent) 55%,var(--line))} .fe.red path{stroke:color-mix(in oklab,var(--bad) 55%,var(--line))} .fe.amber path{stroke:color-mix(in oklab,var(--amber) 70%,var(--line))}
+.flab{font:600 12.5px var(--font);fill:var(--ink-3);opacity:0}
+.fdot{opacity:0} .fdot.blue{fill:var(--accent)} .fdot.red{fill:var(--bad)} .fdot.amber{fill:var(--amber)}
+.fn{opacity:0;transform:translateY(10px);transition:opacity .6s var(--ease),transform .6s var(--ease);transition-delay:var(--d)}
+.flow.shown .fn{opacity:1;transform:none}
+.flow.shown .fe path{stroke-dashoffset:0;transition:stroke-dashoffset .9s var(--ease) var(--d)}
+.flow.shown .flab{opacity:1;transition:opacity .5s var(--ease) calc(var(--d) + .5s)}
+.flow.shown .fdot{opacity:1;transition:opacity .3s calc(var(--d) + .8s)}
+.fn:hover rect:not(.fbar){stroke:var(--accent)}
+@media (max-width:760px){.flow-svg.wide{display:none}.flow-svg.tall{display:block}}
+
+/* ---------- 4c. IKON FITUR BERGERAK SEKALI SAAT MUNCUL ---------- */
+.feat.shown .ani-spin svg{animation:iconSpin 1.1s var(--ease) .35s both}
+@keyframes iconSpin{from{transform:rotate(-360deg)}}
+.feat-ico.ani-draw svg path{stroke-dasharray:24;stroke-dashoffset:24}
+.feat.shown .ani-draw svg path{animation:iconDraw .8s var(--ease) .5s forwards}
+@keyframes iconDraw{to{stroke-dashoffset:0}}
+.feat.shown .ani-bounce svg{animation:iconBounce 1s var(--ease) .6s both}
+@keyframes iconBounce{0%{transform:translateY(0)}30%{transform:translateY(-9px)}50%{transform:translateY(0)}65%{transform:translateY(-4px)}80%,100%{transform:translateY(0)}}
+.feat-ico.ani-flip{perspective:200px}
+.feat.shown .ani-flip svg{animation:iconFlip .9s var(--ease) .3s both}
+@keyframes iconFlip{from{transform:rotateY(180deg);opacity:0}}
+
+/* ---------- 4d. LINIMASA: titik muncul bertahap + penanda berjalan ---------- */
+.timeline .tl{opacity:0;transform:translateY(8px)}
+.timeline.shown .tl{opacity:1;transform:none;transition:opacity .45s var(--ease),transform .45s var(--ease);transition-delay:calc(var(--i) * 70ms)}
+.timeline::after{width:var(--done-px,0px)}
+.tl-runner{position:absolute;left:0;top:var(--run-y,9px);width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 5px color-mix(in oklab,var(--amber) 25%,transparent);opacity:0;z-index:2;pointer-events:none;transition:left 1.4s var(--ease),opacity .3s}
+.timeline.shown .tl-runner{opacity:1;left:var(--done-px,0px)}
+.timeline.ran .tl-runner{animation:runnerPulse 1.8s ease-in-out infinite}
+@keyframes runnerPulse{50%{box-shadow:0 0 0 12px color-mix(in oklab,var(--amber) 0%,transparent)}}
+@media (max-width:1024px){.tl-runner{display:none}}
+
+/* ---------- 4e. CARA BELAJAR: garis penghubung tergambar, kartu menyala bergiliran ---------- */
+.steps-l{position:relative}
+.steps-line{position:absolute;left:16.6%;right:16.6%;top:50px;height:2px;background:linear-gradient(90deg,var(--accent),var(--amber));transform:scaleX(0);transform-origin:left;transition:transform 1.4s var(--ease) .3s;z-index:0}
+.steps-l.shown .steps-line{transform:scaleX(1)}
+.step-l{position:relative;z-index:1;background:var(--bg)}
+.steps-l.shown .step-l{border-style:solid;border-color:var(--accent);transition:border-color .4s,background .3s}
+.steps-l.shown .step-l:nth-child(2){transition-delay:.3s}.steps-l.shown .step-l:nth-child(3){transition-delay:.85s}.steps-l.shown .step-l:nth-child(4){transition-delay:1.4s}
+@media (max-width:860px){.steps-line{left:44px;right:auto;top:28px;bottom:28px;width:2px;height:auto;transform:scaleY(0);transform-origin:top;background:linear-gradient(180deg,var(--accent),var(--amber))}.steps-l.shown .steps-line{transform:scaleY(1)}}
+
 /* ---------- 5. REVEAL SAAT DI-SCROLL ---------- */
 .reveal{opacity:0;transform:translateY(28px);transition:opacity .8s var(--ease),transform .8s var(--ease);transition-delay:var(--d,0s)}
 .reveal.shown{opacity:1;transform:none}
@@ -238,6 +294,8 @@ html{transition:background-color .3s}
   .intro-foot{flex-direction:column;align-items:flex-start}
 }
 @media (prefers-reduced-motion:reduce){
-  .dodeca,.intro-blob,.chip-float,.marquee-track,.hero-glow{animation:none !important}
+  .dodeca,.intro-blob,.chip-float,.marquee-track,.hero-glow,.hub-ring,.feat-ico svg,.tl-runner{animation:none !important}
+  .fn,.timeline .tl,.flab,.fdot{opacity:1 !important;transform:none !important}
+  .fe path{stroke-dashoffset:0 !important}.feat-ico.ani-draw svg path{stroke-dashoffset:0 !important}
   .reveal,.landing .stagger{opacity:1;transform:none}
 }

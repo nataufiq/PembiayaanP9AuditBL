@@ -14,6 +14,18 @@ color:'#2f7d6d',                        // warna kartu pertemuan
 icon:'coin',                            // map | coin | chart | scale | doc | book
 komposisi:{konsep:10, kasus:5, hitung:5},
 
+/* ---------------------------------------------------------
+   MATERI INTI (tautan) — tampil sebagai daftar link di setiap
+   bahasan Ringkasan Materi. Biarkan kosong [] bila belum ada.
+   · url  : file di repositori (mis. 'materi/tm02/slide.pdf') atau
+            alamat web lengkap (Google Drive, YouTube, dll.)
+   · judul: teks link   · ket: keterangan singkat (opsional)
+   --------------------------------------------------------- */
+tautan:[
+  // {judul:'Slide TM2', url:'materi/tm02/TM2_Materi.pdf', ket:'Bahan tayang dosen'},
+  // {judul:'Rekaman kelas', url:'https://drive.google.com/...', ket:'Google Drive'},
+],
+
 materi:[
 {h:'Judul bahasan 1',
  lead:'Kalimat pembuka bahasan.',

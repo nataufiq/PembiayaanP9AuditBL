@@ -19,12 +19,29 @@ CREATE TABLE IF NOT EXISTS progress (      -- bahasan ringkasan terakhir yang di
   PRIMARY KEY (nim, tm)
 );
 
-CREATE TABLE IF NOT EXISTS aktivitas (     -- 1 baris = 1 aktivitas = 1 poin
+CREATE TABLE IF NOT EXISTS aktivitas (     -- satu rekaman poin keaktifan
   id BIGSERIAL PRIMARY KEY,
   nim TEXT NOT NULL, tm INT NOT NULL, ket TEXT NOT NULL DEFAULT '',
+  poin INT NOT NULL DEFAULT 1,               -- jumlah poin dalam rekaman ini
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ
 );
 
+CREATE TABLE IF NOT EXISTS konten (        -- video YouTube & link materi inti dari panel admin
+  id BIGSERIAL PRIMARY KEY,
+  jenis TEXT NOT NULL CHECK (jenis IN ('video','tautan')),
+  tm INT NOT NULL, judul TEXT NOT NULL, url TEXT NOT NULL, ket TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS notif (         -- notifikasi; nim NULL = untuk semua mahasiswa
+  id BIGSERIAL PRIMARY KEY, nim TEXT, tipe TEXT NOT NULL, teks TEXT NOT NULL,
+  link TEXT NOT NULL DEFAULT '', ref TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS notif_ref_idx ON notif (ref);
+CREATE TABLE IF NOT EXISTS notif_read (    -- penanda notifikasi terakhir yang dibaca per mahasiswa
+  nim TEXT PRIMARY KEY, last_id BIGINT NOT NULL DEFAULT 0
+);
+
 -- Contoh kueri berguna di SQL Editor Neon:
--- SELECT nim, COUNT(*) AS poin FROM aktivitas GROUP BY nim ORDER BY poin DESC;
+-- SELECT nim, SUM(poin) AS poin FROM aktivitas GROUP BY nim ORDER BY poin DESC;
 -- SELECT nim, tm, MAX(score) FROM attempts WHERE NOT tutor GROUP BY nim, tm;
