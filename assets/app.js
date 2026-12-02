@@ -139,7 +139,7 @@ const store = {
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 };
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const initials = n => n.trim().split(/\s+/).filter(w=>!/\.$/.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+const initials = n => n.trim().split(/\s+/).filter(w=>!/\.$/.test(w)&&!/^(pak|bu|bapak|ibu)$/i.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 const fmt1 = x => x.toLocaleString('id-ID',{minimumFractionDigits:1,maximumFractionDigits:1});
 const mmss = s => {s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const fmtDur = s => {s=Math.round(s);const m=Math.floor(s/60);return m?`${m} mnt ${s%60} dtk`:`${s} dtk`};
@@ -1576,7 +1576,7 @@ $('#gateForm').addEventListener('submit',async e=>{
     S.user={nim:m.nim,nama:m.nama,admin:false};
   }
   store.set(KEY.user,S.user); S.role='mahasiswa'; store.set(KEY.role,'mahasiswa');
-  if(!getNotifs().length) pushNotifSilent(S.user.dosen?`Selamat datang, ${m.nama}. Akun dosen dapat melihat ringkasan materi, video rekaman, dan aktivitas kelas.`:`Selamat datang, ${m.nama.split(' ')[0]}! Pilih pertemuan di menu Latihan Soal untuk memulai.`);
+  if(!getNotifs().length) pushNotifSilent(S.user.dosen?`Selamat datang, ${m.nama}. Akun dosen dapat melihat ringkasan materi, video rekaman, aktivitas kelas, dan monitoring tugas.`:`Selamat datang, ${m.nama.split(' ')[0]}! Pilih pertemuan di menu Latihan Soal untuk memulai.`);
   boot();
 });
 function pushNotifSilent(text){ const list=getNotifs(); list.unshift({text,type:'info',t:Date.now(),read:false}); store.set(notifKey(),list) }

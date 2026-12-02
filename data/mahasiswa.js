@@ -35,9 +35,9 @@ window.PP_MAHASISWA = [
 window.PP_ADMIN_NIM = "4213250150";   // Nur Achmad Taufiq
 
 /* DOSEN — akun lihat-saja: bisa membuka Ringkasan Materi, Video Rekaman,
-   Leaderboard, Aktivitas, dan Rekap Kelas, tetapi TIDAK bisa mengerjakan
-   latihan soal. Masuk dengan kata sandi dari environment variable
+   dan Aktivitas. Semua yang berkaitan dengan latihan soal (soal, nilai,
+   leaderboard nilai, rekap kelas) tidak ditampilkan. Masuk dengan kata sandi dari environment variable
    DOSEN_PASSWORD di Vercel (hanya versi online). Ubah nama sesuai dosen. */
 window.PP_DOSEN = [
-  {id:"dosen", nama:"Dosen Pengampu"}
+  {id:"dosen", nama:"Pak Akhmad Zaenudin"}
 ];
