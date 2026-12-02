@@ -4,8 +4,11 @@
   "private": true,
   "description": "Latihan soal per pertemuan mata kuliah Pembiayaan Pemerintah, PKN STAN",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
-    "@neondatabase/serverless": "^1.0.2"
+    "@neondatabase/serverless": "^1.0.2",
+    "@vercel/blob": "^2.9.0"
   }
 }

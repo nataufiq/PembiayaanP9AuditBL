@@ -1,7 +1,7 @@
 {
   "cleanUrls": true,
   "functions": {
-    "api/*.js": { "includeFiles": "data/mahasiswa.js", "maxDuration": 10 }
+    "api/*.js": { "includeFiles": "data/mahasiswa.js", "maxDuration": 20 }
   },
   "headers": [
     { "source": "/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },

@@ -42,6 +42,16 @@ CREATE TABLE IF NOT EXISTS notif_read (    -- penanda notifikasi terakhir yang d
   nim TEXT PRIMARY KEY, last_id BIGINT NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS tugas (         -- tugas individu & kelompok (tanpa pengumpulan)
+  id BIGSERIAL PRIMARY KEY,
+  jenis TEXT NOT NULL CHECK (jenis IN ('individu','kelompok')),
+  tm INT, judul TEXT NOT NULL, deskripsi TEXT NOT NULL DEFAULT '', link TEXT NOT NULL DEFAULT '',
+  deadline TIMESTAMPTZ NOT NULL,                     -- disimpan dalam UTC, ditampilkan dalam WIB
+  kelompok JSONB NOT NULL DEFAULT '[]'::jsonb,       -- [{"nama":"Kelompok 1","anggota":["NIM",...]}]
+  lampiran JSONB NOT NULL DEFAULT '[]'::jsonb,       -- [{"nama","url","jenis":"file"|"link","ukuran"}]
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ
+);
+
 -- Contoh kueri berguna di SQL Editor Neon:
 -- SELECT nim, SUM(poin) AS poin FROM aktivitas GROUP BY nim ORDER BY poin DESC;
 -- SELECT nim, tm, MAX(score) FROM attempts WHERE NOT tutor GROUP BY nim, tm;

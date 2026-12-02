@@ -100,6 +100,10 @@ const ICONS = {
   moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   download:'<path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M5 19.5h14"/>',
   video:'<rect x="3" y="5.5" width="13" height="13" rx="3"/><path d="M16 10.5l5-3v9l-5-3z"/>',
+  task:'<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1"/><path d="M8.5 12.5l2.2 2.2L15.5 10"/>',
+  monitor:'<rect x="3" y="4" width="18" height="12.5" rx="2.5"/><path d="M8 20h8M12 16.5V20"/><path d="M6.5 12.5l3-3 2.5 2 4-4"/>',
+  paperclip:'<path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.2-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.2 8.2a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4"/>',
+  upload:'<path d="M12 16V5M7 9.5l5-5 5 5"/><path d="M5 19.5h14"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   pencil:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   trash:'<path d="M4.5 7h15M10 11v6M14 11v6"/><path d="M6 7l1 12.5h10L18 7M9 7V4.5h6V7"/>',
@@ -170,15 +174,15 @@ const API = {
   setToken(t){ this.token=t; store.set(KEY.token,t) }
 };
 /** Salinan data server di memori; diisi oleh sync() */
-const REMOTE = {attempts:[], progress:[], akt:[], konten:[], last:0, loaded:false};
+const REMOTE = {attempts:[], progress:[], akt:[], konten:[], tugas:[], last:0, loaded:false};
 /** Ambil ulang data dari server (dibatasi tiap 10 detik kecuali dipaksa) */
 async function sync(force){
   if(!API.online||!API.token) return;
   if(!force&&REMOTE.loaded&&Date.now()-REMOTE.last<10000) return;
   await flushPending();
   const dsn=isDosen(), none=Promise.resolve({items:[]});   // dosen: tanpa data latihan soal
-  const [a,p,k,c]=await Promise.all([dsn?none:API.call('attempts'),dsn?none:API.call('progress'),API.call('aktivitas'),API.call('konten'),fetchNotif()]);
-  REMOTE.attempts=a.items; REMOTE.progress=p.items; REMOTE.akt=k.items; REMOTE.konten=c.items; REMOTE.last=Date.now(); REMOTE.loaded=true;
+  const [a,p,k,c,tg]=await Promise.all([dsn?none:API.call('attempts'),dsn?none:API.call('progress'),API.call('aktivitas'),API.call('konten'),API.call('tugas'),fetchNotif()]);
+  REMOTE.attempts=a.items; REMOTE.progress=p.items; REMOTE.akt=k.items; REMOTE.konten=c.items; REMOTE.tugas=tg.items; REMOTE.last=Date.now(); REMOTE.loaded=true;
 }
 /** Hasil paket yang gagal terkirim disimpan dulu, lalu dikirim ulang saat sync */
 async function flushPending(){
@@ -256,7 +260,7 @@ function renderBell(animate){
   b.hidden=!unread; b.textContent=unread>9?'9+':unread;
   if(animate){const bell=$('#bellBtn');bell.classList.remove('ring');void bell.offsetWidth;bell.classList.add('ring')}
 }
-const NOTIF_ICO = {trophy:'trophy',play:'check',video:'video',tautan:'book',info:'info'};
+const NOTIF_ICO = {trophy:'trophy',play:'check',video:'video',tautan:'book',tugas:'task',info:'info'};
 function renderNotifList(){
   const list=allNotifs();
   $('#notifList').innerHTML = list.length ? list.map(n=>{
@@ -280,6 +284,7 @@ function openNotifLink(link){
   if(!leaveQuizOk()) return;
   const [k,v]=link.split(':');
   if(k==='akt') return setTab('akt');
+  if(k==='tugas') return setTab(isDosen()?'monitor':'tugas');
   if(k==='video'){ setNav('video'); S.video={tm:+v,idx:0,play:false}; return viewVideoTm() }
   if(k==='learn'){ const t=tmById('tm'+String(v).padStart(2,'0')); if(t&&t.ready){ setNav('learn'); return openReader(t.id,0) } return setTab('learn') }
 }
@@ -356,6 +361,8 @@ function renderRoleNav(){
   // Rekap Kelas hanya untuk peran Tutor; Leaderboard nilai disembunyikan untuk dosen
   $$('[data-role-only]').forEach(b=>b.hidden=b.dataset.roleOnly!==S.role||isDosen());
   $$('.nav-btn[data-tab="board"]').forEach(b=>b.hidden=isDosen());
+  $$('.nav-btn[data-tab="tugas"]').forEach(b=>b.hidden=isDosen());
+  $$('.nav-btn[data-tab="monitor"]').forEach(b=>b.hidden=!(isDosen()||isAdmin()));
   const sub=$('.sidebar .brand small'); if(sub){ if(!sub.dataset.label) sub.dataset.label=sub.textContent; sub.textContent=isDosen()?'Materi & aktivitas kelas':sub.dataset.label; }
   // Untuk dosen, menu pertama menjadi "Beranda" (tidak ada latihan soal)
   $$('.nav-btn[data-tab="home"]').forEach(b=>{ const t=[...b.childNodes].find(n=>n.nodeType===3&&n.textContent.trim()); if(!b.dataset.label) b.dataset.label=t?t.textContent:''; if(t) t.textContent=isDosen()?'Beranda':b.dataset.label; });
@@ -403,6 +410,8 @@ function ringSVG(frac){ const c=2*Math.PI*21; return `<svg class="ring" viewBox=
 /** Saran langkah berikutnya: materi belum dibaca, paket belum dicoba, paket dengan nilai terendah */
 function nextSteps(st){
   const out=[], prog=learnGet();
+  const tgNext=tugasList().find(t=>t.deadline>=Date.now());
+  if(tgNext) out.push({t:`Tugas: ${tgNext.judul} · ${countdown(tgNext.deadline)}`,a:'data-tab="tugas"',b:'Lihat'});
   const unread=READY.find(t=>(prog[t.id]??-1)+1<(t.materi||[]).length);
   if(unread) out.push({t:`Lanjutkan ringkasan TM ${unread.no}`,a:`data-learn="${unread.id}" data-li="${Math.max(0,(prog[unread.id]??-1)+1)}"`,b:'Baca'});
   for(const t of READY){ const p=PKGS.findIndex((_,i)=>!bestFor(st.mine,t.id,i)); if(p>=0){ out.push({t:`Kerjakan TM ${t.no} · ${PKGS[p].name}`,a:`data-start="${t.id}:${p}"`,b:'Mulai'}); break; } }
@@ -503,7 +512,12 @@ function viewDosenHome(){
       ${board.length?`<ul class="mini-list">${board.slice(0,5).map((r,i)=>`<li><span>${i+1}. ${esc(r.nama)}</span><span class="pts-pill">${r.total.toLocaleString('id-ID')}</span></li>`).join('')}</ul>`:`<div class="sb-empty">Belum ada poin aktivitas yang direkam.</div>`}
     </div>
   </section>
+  <section class="panel" style="margin-bottom:18px">
+    <div class="panel-head"><h3>Tugas terdekat</h3><button class="link-btn" data-tab="monitor">Monitoring</button></div>
+    ${(()=>{const up=tugasList().filter(t=>t.deadline>=Date.now()).slice(0,4);return up.length?`<ul class="mini-list">${up.map(t=>`<li><span>${esc(t.judul)} <small class="muted">· ${t.jenis==='kelompok'?'Kelompok':'Individu'}</small></span><span class="tg-cd" data-cd="${t.deadline}">${countdown(t.deadline)}</span></li>`).join('')}</ul>`:`<div class="sb-empty">Tidak ada tugas yang sedang berjalan.</div>`})()}
+  </section>
   <section class="dosen-links">
+    <button class="btn btn-ghost" data-tab="monitor">${icon('monitor')}Monitoring tugas</button>
     <button class="btn btn-ghost" data-tab="akt">${icon('spark')}Leaderboard aktivitas</button>
     <button class="btn btn-ghost" data-tab="video">${icon('video')}Video rekaman</button>
     <button class="btn btn-ghost" data-tab="learn">${icon('book')}Ringkasan materi</button>
@@ -989,6 +1003,260 @@ function mountPlayer(){
     : `<button class="player-cover" data-vplay="1" aria-label="Putar video ${esc(v.judul)}">${v.yt.id?`<img src="${ytThumb(v.yt)}" alt="" onerror="this.remove()">`:''}<span class="vid-play big">${icon('play')}</span></button>`;
 }
 
+/* M10. TUGAS — individu & kelompok, deadline WIB, lampiran (tanpa pengumpulan)
+   ---------------------------------------------------------
+   • Mahasiswa: menu Tugas (daftar, hitung mundur, kelompoknya sendiri, lampiran).
+   • Admin   : formulir input/ubah/hapus tugas, susunan kelompok per tugas, lampiran.
+   • Dosen   : menu Monitoring (juga tampil untuk admin).
+   --------------------------------------------------------- */
+S.tg = {filter:'aktif', edit:null, jenis:'individu', groups:[], lampiran:[], fresh:[]};
+const TZ='Asia/Jakarta';
+/** "Rabu, 10 Desember 2026 · 23.59 WIB" */
+function fmtWIB(ts){
+  const d=new Date(ts);
+  const tgl=d.toLocaleDateString('id-ID',{timeZone:TZ,weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const jam=d.toLocaleTimeString('id-ID',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hour12:false}).replace(':','.');
+  return `${tgl} · ${jam} WIB`;
+}
+/** Bagian tanggal & jam WIB untuk mengisi ulang formulir */
+function wibParts(ts){
+  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date(ts)).map(x=>[x.type,x.value]));
+  return {date:`${p.year}-${p.month}-${p.day}`, time:`${p.hour==='24'?'00':p.hour}:${p.minute}`};
+}
+/** Sisa waktu menuju deadline */
+function countdown(ts){
+  let ms=ts-Date.now(); const late=ms<0; ms=Math.abs(ms);
+  const m=Math.floor(ms/6e4), d=Math.floor(m/1440), h=Math.floor(m%1440/60), mi=m%60;
+  const txt=d?`${d} hari ${h} jam`:h?`${h} jam ${mi} menit`:`${mi} menit`;
+  return late?`lewat ${txt}`:`sisa ${txt}`;
+}
+const tgStatus = ts => ts<Date.now()?'lewat':ts-Date.now()<48*36e5?'dekat':'jalan';
+const TG_STATUS = {jalan:'Berjalan',dekat:'Mendekati deadline',lewat:'Lewat deadline'};
+const fmtSize = b => b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
+const tugasList = () => API.online?REMOTE.tugas.slice().sort((a,b)=>a.deadline-b.deadline):[];
+const myGroup = t => t.kelompok.find(g=>g.anggota.includes(userKey()));
+const ungrouped = t => ROSTER.filter(m=>!t.kelompok.some(g=>g.anggota.includes(m.nim)));
+function lampiranHTML(list){
+  if(!list||!list.length) return '';
+  return `<ul class="tg-lamp">${list.map(a=>{const href=safeUrl(a.url); if(!href) return ''; const [kind,ic]=linkKind(href);
+    return `<li><a href="${esc(href)}" target="_blank" rel="noopener noreferrer"><span class="cl-ico">${icon(a.jenis==='file'?'paperclip':ic)}</span><span class="cl-txt"><b>${esc(a.nama)}</b><small>${a.jenis==='file'?'File'+(a.ukuran?' · '+fmtSize(a.ukuran):''):esc(kind)}</small></span></a></li>`}).join('')}</ul>`;
+}
+function groupsHTML(t,highlight){
+  return `<div class="tg-groups">${t.kelompok.map(g=>`<div class="tg-group ${highlight&&g.anggota.includes(userKey())?'mine':''}"><b>${esc(g.nama)}</b><span>${g.anggota.map(n=>esc(aktName(n))).join(', ')}</span></div>`).join('')}</div>`;
+}
+function tugasCard(t,i){
+  const st=tgStatus(t.deadline), g=t.jenis==='kelompok'&&!isAdmin()?myGroup(t):null;
+  return `<article class="tg-card st-${st}" style="animation-delay:${i*50}ms">
+    <div class="tg-top">
+      <div class="tg-tags"><span class="tg-badge ${t.jenis}">${t.jenis==='kelompok'?icon('users')+'Kelompok':icon('task')+'Individu'}</span>${t.tm?`<span class="tm-no">TM ${t.tm}</span>`:''}<span class="tg-st">${TG_STATUS[st]}</span></div>
+      ${isAdmin()?`<div class="row-act"><button class="icon-btn" data-tg-edit="${t.id}" aria-label="Ubah tugas ${esc(t.judul)}">${icon('pencil')}</button><button class="icon-btn danger" data-tg-del="${t.id}" aria-label="Hapus tugas ${esc(t.judul)}">${icon('trash')}</button></div>`:''}
+    </div>
+    <h3>${esc(t.judul)}</h3>
+    ${t.deskripsi?`<p class="tg-desc">${esc(t.deskripsi)}</p>`:''}
+    <div class="tg-deadline">${icon('clock')}<div><b>${esc(fmtWIB(t.deadline))}</b><span class="tg-cd" data-cd="${t.deadline}">${countdown(t.deadline)}</span></div></div>
+    ${t.link?`<a class="btn btn-ghost btn-sm tg-linkbtn" href="${esc(safeUrl(t.link)||'#')}" target="_blank" rel="noopener noreferrer">${icon('arrow')}Buka petunjuk / link tugas</a>`:''}
+    ${lampiranHTML(t.lampiran)}
+    ${t.jenis==='kelompok'?(isAdmin()?`<details class="tg-more"><summary>${t.kelompok.length} kelompok · ${ungrouped(t).length?ungrouped(t).length+' mahasiswa belum berkelompok':'semua mahasiswa sudah berkelompok'}</summary>${groupsHTML(t)}</details>`
+      :`<div class="tg-mine ${g?'':'none'}">${g?`<b>Kelompokmu: ${esc(g.nama)}</b><span>${g.anggota.map(n=>esc(aktName(n))).join(', ')}</span>`:'<b>Kamu belum tercantum di kelompok mana pun.</b><span>Hubungi admin kelas.</span>'}</div>
+       <details class="tg-more"><summary>Lihat semua kelompok (${t.kelompok.length})</summary>${groupsHTML(t,true)}</details>`):''}
+  </article>`;
+}
+function viewTugas(){
+  setCrumb('<b>Tugas</b>');
+  const all=tugasList(), f=S.tg.filter;
+  const list=all.filter(t=>f==='semua'||(f==='aktif'?t.deadline>=Date.now():t.deadline<Date.now()));
+  if(f==='lewat') list.reverse();
+  const nAktif=all.filter(t=>t.deadline>=Date.now()).length;
+  mount(`<header class="page-head"><div>
+    <p class="eyebrow">Tugas · Kelas ${esc(KELAS)}${isAdmin()?' · Admin':''}</p>
+    <h1>Tugas individu & kelompok</h1>
+    <p class="lead">Daftar tugas beserta deadline (WIB), lampiran, dan susunan kelompok. Pengumpulan mengikuti petunjuk dari dosen.</p>
+  </div></header>
+  ${!API.online?`<div class="akt-status info">${icon('info')}<div><b>Daftar tugas tersedia di versi online.</b><p>Buka website lewat alamat Vercel untuk melihat tugas.</p></div></div>`:''}
+  ${isAdmin()?tugasFormHTML():''}
+  ${API.online?`<div class="filters"><div class="chips" role="group" aria-label="Saring tugas">
+    <button class="fchip nodot" data-tg-filter="aktif" aria-pressed="${f==='aktif'}">Belum lewat deadline (${nAktif})</button>
+    <button class="fchip nodot" data-tg-filter="lewat" aria-pressed="${f==='lewat'}">Lewat deadline (${all.length-nAktif})</button>
+    <button class="fchip nodot" data-tg-filter="semua" aria-pressed="${f==='semua'}">Semua (${all.length})</button>
+  </div></div>
+  ${list.length?`<section class="tg-list">${list.map(tugasCard).join('')}</section>`:`<div class="empty">${icon('task')}<p>${all.length?'Tidak ada tugas pada pilihan ini.':'Belum ada tugas.'}</p></div>`}`:''}`);
+  if(isAdmin()) renderTgGroups();
+}
+/* ----- Formulir admin ----- */
+function tgStartEdit(id){
+  const t=REMOTE.tugas.find(x=>x.id===id); if(!t) return;
+  tgDropFresh();
+  S.tg.edit=id; S.tg.jenis=t.jenis; S.tg.groups=t.kelompok.map(g=>({nama:g.nama,anggota:g.anggota.slice()})); S.tg.lampiran=t.lampiran.map(a=>({...a}));
+}
+function tgCancel(){ tgDropFresh(); S.tg.edit=null; S.tg.jenis='individu'; S.tg.groups=[]; S.tg.lampiran=[]; }
+/** Hapus file yang sudah diunggah tetapi batal disimpan */
+function tgDropFresh(){ S.tg.fresh.forEach(u=>API.call('upload?url='+encodeURIComponent(u),{method:'DELETE'}).catch(()=>{})); S.tg.fresh=[]; }
+function tugasFormHTML(){
+  const ed=S.tg.edit?REMOTE.tugas.find(x=>x.id===S.tg.edit):null;
+  const dl=ed?wibParts(ed.deadline):{date:'',time:'23:59'};
+  return `<form class="panel tugas-form" id="tugasForm" autocomplete="off">
+    <div class="panel-head"><h3>${icon('task')}${ed?'Ubah tugas':'Input tugas baru'}</h3><span>Deadline dalam WIB</span></div>
+    <div class="seg tg-seg" role="group" aria-label="Jenis tugas">
+      <button type="button" data-tg-jenis="individu" aria-pressed="${S.tg.jenis==='individu'}">Tugas individu</button>
+      <button type="button" data-tg-jenis="kelompok" aria-pressed="${S.tg.jenis==='kelompok'}">Tugas kelompok</button>
+    </div>
+    <div class="tg-grid">
+      <div class="field tg-wide"><label for="tgJudul">Judul tugas</label><input id="tgJudul" maxlength="150" value="${ed?esc(ed.judul):''}" placeholder="mis. Analisis kebutuhan pembiayaan APBN"></div>
+      <div class="field"><label for="tgTm">Pertemuan <span class="opt-lbl">(opsional)</span></label><select id="tgTm"><option value="">Tanpa pertemuan</option>${TMS.map(t=>`<option value="${t.no}" ${ed&&ed.tm===t.no?'selected':''}>Pertemuan ${t.no}${tmTitle(t.no)?' · '+esc(tmTitle(t.no)):''}</option>`).join('')}</select></div>
+      <div class="field"><label for="tgDate">Tanggal deadline</label><input id="tgDate" type="date" value="${dl.date}"></div>
+      <div class="field"><label for="tgTime">Jam deadline (WIB)</label><input id="tgTime" type="time" value="${dl.time}"></div>
+      <div class="field tg-wide"><label for="tgDesk">Deskripsi / instruksi <span class="opt-lbl">(opsional)</span></label><textarea id="tgDesk" rows="3" maxlength="2000" placeholder="Jelaskan apa yang harus dikerjakan">${ed?esc(ed.deskripsi):''}</textarea></div>
+      <div class="field tg-wide"><label for="tgLink">Link petunjuk / pengumpulan <span class="opt-lbl">(opsional)</span></label><input id="tgLink" type="url" maxlength="600" value="${ed?esc(ed.link):''}" placeholder="https://…"></div>
+    </div>
+    <div class="tg-lamp-edit">
+      <p class="tg-sub">${icon('paperclip')}Lampiran <span class="opt-lbl">(maks. 10; file maks. 4 MB, file lebih besar lampirkan sebagai link)</span></p>
+      <div id="tgLampList"></div>
+      <div class="tg-lamp-actions">
+        <label class="btn btn-ghost btn-sm tg-file">${icon('upload')}Unggah file<input type="file" id="tgFile" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.zip,.png,.jpg,.jpeg,.webp" multiple hidden></label>
+        <input id="tgLamName" class="tg-in" maxlength="120" placeholder="Nama link (mis. Soal di Drive)"><input id="tgLamUrl" class="tg-in" type="url" maxlength="600" placeholder="https://drive.google.com/…">
+        <button type="button" class="btn btn-ghost btn-sm" data-act="tg-addlink">${icon('plus')}Tambah link</button>
+      </div>
+      <p class="field-err" id="tgLamErr" role="alert"></p>
+    </div>
+    <div id="tgGroups"></div>
+    <p class="field-err" id="tgErr" role="alert"></p>
+    <div class="akt-actions">${ed?`<button class="btn btn-ghost" type="button" data-act="tg-cancel">Batal</button>`:''}<button class="btn btn-primary" type="submit">${icon(ed?'check':'plus')}${ed?'Simpan perubahan':'Simpan tugas'}</button></div>
+  </form>`;
+}
+function renderTgLampiran(){
+  const box=$('#tgLampList'); if(!box) return;
+  box.innerHTML=S.tg.lampiran.length?`<ul class="tg-lamp edit">${S.tg.lampiran.map((a,i)=>`<li><span class="cl-ico">${icon(a.jenis==='file'?'paperclip':'arrow')}</span><span class="cl-txt"><b>${esc(a.nama)}</b><small>${a.jenis==='file'?'File'+(a.ukuran?' · '+fmtSize(a.ukuran):''):esc(a.url)}</small></span><button type="button" class="icon-btn danger" data-tg-lam-rm="${i}" aria-label="Hapus lampiran ${esc(a.nama)}">${icon('x')}</button></li>`).join('')}</ul>`:'';
+}
+function renderTgGroups(){
+  renderTgLampiran();
+  const box=$('#tgGroups'); if(!box) return;
+  if(S.tg.jenis!=='kelompok'){ box.innerHTML=''; return }
+  const used=new Set(S.tg.groups.flatMap(g=>g.anggota)), free=ROSTER.filter(m=>!used.has(m.nim)).sort((a,b)=>a.nama.localeCompare(b.nama,'id'));
+  box.innerHTML=`<div class="tg-group-editor">
+    <div class="tg-ge-head"><p class="tg-sub">${icon('users')}Susunan kelompok</p>
+      <div class="tg-auto"><label for="tgN">Acak otomatis menjadi</label><input id="tgN" type="number" min="1" max="19" value="${Math.max(1,S.tg.groups.length||4)}"><span>kelompok</span><button type="button" class="btn btn-ghost btn-sm" data-act="tg-auto">Acak</button></div></div>
+    ${S.tg.groups.map((g,i)=>`<div class="tg-ge-group">
+      <div class="tg-ge-row"><input class="tg-in tg-gname" data-tg-name="${i}" value="${esc(g.nama)}" maxlength="60" aria-label="Nama kelompok ${i+1}">
+        <button type="button" class="icon-btn danger" data-tg-delgrp="${i}" aria-label="Hapus ${esc(g.nama)}">${icon('trash')}</button></div>
+      <div class="tg-chips">${g.anggota.map(n=>`<span class="tg-chip">${esc(aktName(n))}<button type="button" data-tg-rm="${i}:${esc(n)}" aria-label="Keluarkan ${esc(aktName(n))}">${icon('x')}</button></span>`).join('')||'<span class="muted">Belum ada anggota</span>'}
+        ${free.length?`<select class="tg-add" data-tg-add="${i}" aria-label="Tambah anggota ${esc(g.nama)}"><option value="">+ Tambah anggota…</option>${free.map(m=>`<option value="${esc(m.nim)}">${esc(m.nama)}</option>`).join('')}</select>`:''}</div>
+    </div>`).join('')}
+    <button type="button" class="btn btn-ghost btn-sm" data-act="tg-addgrp">${icon('plus')}Tambah kelompok</button>
+    <p class="tg-free ${free.length?'':'ok'}">${free.length?`Belum berkelompok (${free.length}): ${free.map(m=>esc(m.nama)).join(', ')}`:'Semua mahasiswa sudah masuk kelompok.'}</p>
+  </div>`;
+}
+/** Bagi semua mahasiswa secara acak ke N kelompok */
+function tgAutoSplit(){
+  const n=Math.max(1,Math.min(ROSTER.length,+($('#tgN')||{}).value||4));
+  if(S.tg.groups.some(g=>g.anggota.length)&&!confirm(`Susunan kelompok saat ini akan diganti dengan ${n} kelompok acak. Lanjutkan?`)) return;
+  const nims=ROSTER.map(m=>m.nim).sort(()=>Math.random()-.5);
+  S.tg.groups=Array.from({length:n},(_,i)=>({nama:`Kelompok ${i+1}`,anggota:[]}));
+  nims.forEach((x,i)=>S.tg.groups[i%n].anggota.push(x));
+  renderTgGroups();
+}
+document.addEventListener('change',e=>{
+  const sel=e.target.closest('[data-tg-add]');
+  if(sel&&sel.value){ const g=S.tg.groups[+sel.dataset.tgAdd]; if(g&&!g.anggota.includes(sel.value)) g.anggota.push(sel.value); renderTgGroups(); return }
+  if(e.target.id==='tgFile') tgUploadFiles(e.target);
+});
+document.addEventListener('input',e=>{ const n=e.target.closest('[data-tg-name]'); if(n){ const g=S.tg.groups[+n.dataset.tgName]; if(g) g.nama=n.value } });
+/** Unggah file lampiran satu per satu ke /api/upload */
+async function tgUploadFiles(input){
+  const err=m=>{$('#tgLamErr').textContent=m}; err('');
+  const files=[...input.files]; input.value='';
+  for(const f of files){
+    if(S.tg.lampiran.length>=10){ err('Lampiran maksimal 10 item.'); break }
+    if(f.size>4*1024*1024){ err(`"${f.name}" lebih dari 4 MB. Unggah ke Google Drive lalu lampirkan link-nya.`); continue }
+    const tmp={nama:f.name,jenis:'file',ukuran:f.size,url:'',uploading:true}; S.tg.lampiran.push(tmp); renderTgLampiran();
+    const box=$('#tgLampList'); if(box) box.lastElementChild&&box.querySelector('li:last-child small')&&(box.querySelector('li:last-child small').textContent='Mengunggah…');
+    try{
+      const res=await fetch('api/upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Content-Type':f.type||'application/octet-stream','X-Filename':encodeURIComponent(f.name),Authorization:'Bearer '+API.token},body:f});
+      let data={}; try{ data=await res.json() }catch(e){}
+      if(!res.ok){ const e2=new Error(data.error||('Gagal mengunggah ('+res.status+')')); e2.status=res.status; throw e2 }
+      Object.assign(tmp,data.item); delete tmp.uploading; S.tg.fresh.push(tmp.url);
+    }catch(e){ S.tg.lampiran=S.tg.lampiran.filter(x=>x!==tmp); if(e.status===401) return handleApiError(e); err(`"${f.name}": ${e.message}`) }
+    renderTgLampiran();
+  }
+}
+function tgAddLink(){
+  const err=m=>{$('#tgLamErr').textContent=m}; const nama=$('#tgLamName').value.trim(), url=$('#tgLamUrl').value.trim();
+  if(!/^https?:\/\/\S+$/i.test(url)) return err('Tempel link lengkap yang diawali https://');
+  if(S.tg.lampiran.length>=10) return err('Lampiran maksimal 10 item.');
+  S.tg.lampiran.push({nama:nama||url.replace(/^https?:\/\//,'').slice(0,60),url,jenis:'link',ukuran:0}); err('');
+  $('#tgLamName').value=''; $('#tgLamUrl').value=''; renderTgLampiran();
+}
+function tgRemoveLampiran(i){
+  const a=S.tg.lampiran[i]; if(!a) return;
+  S.tg.lampiran.splice(i,1);
+  // File baru (belum tersimpan di tugas mana pun) langsung dihapus dari penyimpanan
+  if(a.jenis==='file'&&S.tg.fresh.includes(a.url)){ S.tg.fresh=S.tg.fresh.filter(u=>u!==a.url); API.call('upload?url='+encodeURIComponent(a.url),{method:'DELETE'}).catch(()=>{}) }
+  renderTgLampiran();
+}
+async function tugasSubmit(form){
+  if(!isAdmin()) return;
+  const err=m=>{$('#tgErr').textContent=m};
+  const judul=$('#tgJudul').value.trim(), date=$('#tgDate').value, time=$('#tgTime').value;
+  if(!judul) return err('Judul tugas wajib diisi.');
+  if(!date||!time) return err('Isi tanggal dan jam deadline.');
+  if(S.tg.lampiran.some(a=>a.uploading)) return err('Tunggu sampai semua lampiran selesai diunggah.');
+  if(S.tg.jenis==='kelompok'){
+    if(!S.tg.groups.length) return err('Tambahkan minimal satu kelompok.');
+    const empty=S.tg.groups.find(g=>!g.anggota.length); if(empty) return err(`${empty.nama} belum memiliki anggota.`);
+  }
+  const body={jenis:S.tg.jenis,tm:$('#tgTm').value?+$('#tgTm').value:null,judul,deskripsi:$('#tgDesk').value.trim(),link:$('#tgLink').value.trim(),
+    deadline:`${date}T${time}:00+07:00`,kelompok:S.tg.jenis==='kelompok'?S.tg.groups.map((g,i)=>({nama:g.nama.trim()||`Kelompok ${i+1}`,anggota:g.anggota})):[],lampiran:S.tg.lampiran.map(({nama,url,jenis,ukuran})=>({nama,url,jenis,ukuran}))};
+  const btn=form.querySelector('button[type=submit]'); btn.disabled=true; btn.classList.add('is-busy');
+  try{
+    if(S.tg.edit){ const r=await API.call('tugas',{method:'PUT',body:{id:S.tg.edit,...body}}); const i=REMOTE.tugas.findIndex(x=>x.id===r.item.id); if(i>=0) REMOTE.tugas[i]=r.item; toast('Tugas diperbarui.') }
+    else { const r=await API.call('tugas',{method:'POST',body}); REMOTE.tugas.push(r.item); toast('Tugas disimpan dan diumumkan ke mahasiswa.') }
+    S.tg.fresh=[]; S.tg.edit=null; S.tg.jenis='individu'; S.tg.groups=[]; S.tg.lampiran=[]; S.tg.filter='aktif'; viewTugas();
+  }catch(e){ if(!handleApiError(e)) err(e.message) }
+  finally{ const b2=$('#tugasForm button[type=submit]'); if(b2){ b2.disabled=false; b2.classList.remove('is-busy') } }
+}
+async function tugasDelete(id){
+  const t=REMOTE.tugas.find(x=>x.id===id); if(!t) return;
+  if(!confirm(`Hapus tugas "${t.judul}"? Lampiran file-nya juga ikut terhapus.`)) return;
+  try{ await API.call('tugas?id='+encodeURIComponent(id),{method:'DELETE'}); REMOTE.tugas=REMOTE.tugas.filter(x=>x.id!==id); if(S.tg.edit===id) tgCancel(); toast('Tugas dihapus.'); viewTugas() }
+  catch(e){ handleApiError(e) }
+}
+document.addEventListener('submit',e=>{ if(e.target.id==='tugasForm'){ e.preventDefault(); tugasSubmit(e.target); } });
+/* ----- Monitoring (dosen & admin) ----- */
+function viewMonitor(){
+  setCrumb('<b>Monitoring Tugas</b>');
+  const all=tugasList(), by=k=>all.filter(t=>tgStatus(t.deadline)===k);
+  const order=[...by('dekat'),...by('jalan'),...by('lewat').reverse()];
+  mount(`<header class="page-head"><div>
+    <p class="eyebrow">Monitoring · Kelas ${esc(KELAS)}</p>
+    <h1>Monitoring tugas</h1>
+    <p class="lead">Status setiap tugas berdasarkan deadline (WIB), lampiran, dan susunan kelompok. Ketuk tugas untuk melihat rinciannya.</p>
+  </div></header>
+  ${!API.online?`<div class="akt-status info">${icon('info')}<div><b>Monitoring tersedia di versi online.</b></div></div>`:''}
+  <section class="kpis" aria-label="Ringkasan tugas">
+    <div class="kpi"><span class="kpi-ico">${icon('task')}</span><div><b>${all.length}</b><span>Total tugas · ${all.filter(t=>t.jenis==='kelompok').length} kelompok</span></div></div>
+    <div class="kpi" style="animation-delay:60ms"><span class="kpi-ico">${icon('play')}</span><div><b>${by('jalan').length}</b><span>Berjalan</span></div></div>
+    <div class="kpi kpi-warn" style="animation-delay:120ms"><span class="kpi-ico">${icon('alert')}</span><div><b>${by('dekat').length}</b><span>Deadline ≤ 48 jam</span></div></div>
+    <div class="kpi" style="animation-delay:180ms"><span class="kpi-ico">${icon('check')}</span><div><b>${by('lewat').length}</b><span>Lewat deadline</span></div></div>
+  </section>
+  ${order.length?`<div class="table-wrap"><table class="mn-table">
+    <thead><tr><th>Tugas</th><th>Jenis</th><th>Deadline (WIB)</th><th>Status</th><th>Kelompok</th></tr></thead>
+    <tbody>${order.map(t=>{const st=tgStatus(t.deadline), un=t.jenis==='kelompok'?ungrouped(t):[];return `
+      <tr class="st-${st}"><td><button class="akt-who" data-mn-row="${t.id}" aria-expanded="false"><span><b>${esc(t.judul)}</b><small>${t.tm?'Pertemuan '+t.tm:'Tanpa pertemuan'}${t.lampiran.length?' · '+t.lampiran.length+' lampiran':''}</small></span>${icon('arrow','akt-caret')}</button></td>
+        <td><span class="tg-badge ${t.jenis}">${t.jenis==='kelompok'?'Kelompok':'Individu'}</span></td>
+        <td class="mn-dl">${esc(fmtWIB(t.deadline))}</td>
+        <td><span class="mn-st ${st}">${TG_STATUS[st]}</span><small class="tg-cd" data-cd="${t.deadline}">${countdown(t.deadline)}</small></td>
+        <td>${t.jenis==='kelompok'?`${t.kelompok.length} kelompok${un.length?`<small class="mn-warn">${un.length} belum berkelompok</small>`:''}`:'<span class="muted">–</span>'}</td></tr>
+      <tr class="akt-detail" data-mn-detail="${t.id}" hidden><td colspan="5">
+        ${t.deskripsi?`<p class="tg-desc">${esc(t.deskripsi)}</p>`:''}
+        ${t.link?`<p><a href="${esc(safeUrl(t.link)||'#')}" target="_blank" rel="noopener noreferrer">${icon('arrow')} Link petunjuk / pengumpulan</a></p>`:''}
+        ${lampiranHTML(t.lampiran)}
+        ${t.jenis==='kelompok'?groupsHTML(t)+(un.length?`<p class="tg-free">Belum berkelompok: ${un.map(m=>esc(m.nama)).join(', ')}</p>`:''):''}
+        ${!t.deskripsi&&!t.link&&!t.lampiran.length&&t.jenis!=='kelompok'?'<p class="muted">Tidak ada rincian tambahan.</p>':''}
+      </td></tr>`}).join('')}</tbody></table></div>`
+  :`<div class="empty">${icon('task')}<p>Belum ada tugas.</p></div>`}`);
+}
+/* Perbarui hitung mundur setiap 30 detik */
+setInterval(()=>{ $$('[data-cd]').forEach(el=>{ el.textContent=countdown(+el.dataset.cd) }) },30000);
+
 /* M9. PANEL ADMIN KONTEN — video rekaman (menu Video) & materi inti (menu Ringkasan)
    Disimpan di tabel `konten` lewat /api/konten. Hanya link yang disimpan. */
 S.konten = {edit:null};
@@ -1180,7 +1448,7 @@ function leaveQuizOk(){
 function setTab(tab){
   if(!leaveQuizOk()) return;
   // Mode online: ambil data terbaru dulu untuk halaman yang memakai data kelas
-  if(API.online&&['home','learn','video','board','rekap','akt'].includes(tab)&&(!REMOTE.loaded||Date.now()-REMOTE.last>10000)){
+  if(API.online&&['home','learn','video','tugas','monitor','board','rekap','akt'].includes(tab)&&(!REMOTE.loaded||Date.now()-REMOTE.last>10000)){
     setNav(tab); mount(`<div class="loading">${icon('clock')}Memuat data kelas…</div>`);
     sync().then(()=>{ renderProfile(); renderTab(tab) }).catch(e=>{ if(!handleApiError(e,'Gagal memuat data')) renderTab(tab) });
     return;
@@ -1191,9 +1459,11 @@ function renderTab(tab){
   setNav(tab); S.reader=null;
   if(tab==='rekap'&&S.role!=='tutor') tab='home';
   if(isDosen()&&(tab==='board'||tab==='rekap')) tab='home';   // dosen: tanpa data latihan soal
+  if(isDosen()&&tab==='tugas') tab='monitor';                  // dosen memantau tugas lewat Monitoring
+  if(tab==='monitor'&&!(isDosen()||isAdmin())) tab='tugas';
   setNav(tab);
   if(tab==='video') S.video.tm=null;
-  ({home:viewHome,learn:viewLearn,board:viewBoard,rekap:viewRekap,akt:viewAkt,video:viewVideo})[tab]();
+  ({home:viewHome,learn:viewLearn,board:viewBoard,rekap:viewRekap,akt:viewAkt,video:viewVideo,tugas:viewTugas,monitor:viewMonitor})[tab]();
 }
 document.addEventListener('click',e=>{
   const el=e.target.closest('button,[data-act]');
@@ -1205,6 +1475,15 @@ document.addEventListener('click',e=>{
   if(d.go==='landing') return showLanding();
   if(el.closest('#gate,#landing,#pinDlg')) return;
   if(d.role) return switchRole(d.role);
+  // Menu Tugas
+  if(d.tgFilter){ S.tg.filter=d.tgFilter; return viewTugas() }
+  if(d.tgJenis&&isAdmin()){ S.tg.jenis=d.tgJenis; $$('[data-tg-jenis]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tgJenis===S.tg.jenis)); return renderTgGroups() }
+  if(d.tgRm&&isAdmin()){ const [gi,nim]=d.tgRm.split(':'); const g=S.tg.groups[+gi]; if(g) g.anggota=g.anggota.filter(x=>x!==nim); return renderTgGroups() }
+  if(d.tgDelgrp!==undefined&&isAdmin()){ S.tg.groups.splice(+d.tgDelgrp,1); return renderTgGroups() }
+  if(d.tgLamRm!==undefined&&isAdmin()) return tgRemoveLampiran(+d.tgLamRm);
+  if(d.tgEdit&&isAdmin()){ tgStartEdit(d.tgEdit); viewTugas(); setTimeout(()=>{const f=$('#tugasForm'); f&&f.scrollIntoView({behavior:'smooth',block:'start'})},50); return }
+  if(d.tgDel&&isAdmin()) return tugasDelete(d.tgDel);
+  if(d.mnRow){ const r=$(`[data-mn-detail="${d.mnRow}"]`); if(r){ r.hidden=!r.hidden; el.setAttribute('aria-expanded',!r.hidden) } return }
   // Panel admin konten (video & materi inti)
   if(d.kEdit&&isAdmin()){ S.konten.edit=d.kEdit; rerenderKonten(); setTimeout(()=>{const f=$('#kontenForm'); f&&f.scrollIntoView({behavior:'smooth',block:'center'})},50); return }
   if(d.kDel&&isAdmin()) return kontenDelete(d.kDel);
@@ -1238,6 +1517,10 @@ document.addEventListener('click',e=>{
     case 'csv': return downloadCSV();
     case 'vback': S.video.tm=null; return viewVideo();
     case 'k-cancel': S.konten.edit=null; return rerenderKonten();
+    case 'tg-addgrp': S.tg.groups.push({nama:`Kelompok ${S.tg.groups.length+1}`,anggota:[]}); return renderTgGroups();
+    case 'tg-auto': return tgAutoSplit();
+    case 'tg-addlink': return tgAddLink();
+    case 'tg-cancel': tgCancel(); return viewTugas();
     case 'akt-cancel': S.akt.edit=null; return viewAkt();
     case 'review': { const r=$('#review'); r.hidden=false; window.scrollTo({top:r.offsetTop-80,behavior:'smooth'}); return }
     case 'logout': if(!leaveQuizOk()) return; return forceRelogin();

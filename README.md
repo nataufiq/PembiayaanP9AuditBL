@@ -24,9 +24,9 @@ data/video.js           link video rekaman YouTube per pertemuan
 materi/                 file materi inti per pertemuan (opsional)
 data/tm01.js            Pertemuan 1: materi + bank soal
 data/_template_tmXX.js  cetakan untuk pertemuan baru
-api/                    fungsi server Vercel (login, nilai, progres, aktivitas, peran)
+api/                    fungsi server Vercel (login, nilai, progres, aktivitas, peran, tugas, unggah lampiran)
 api/_lib.js             koneksi database, token login, pembuatan tabel otomatis
-package.json            daftar paket server (@neondatabase/serverless)
+package.json            daftar paket server (@neondatabase/serverless, @vercel/blob)
 vercel.json             pengaturan Vercel
 schema.sql              struktur tabel (referensi; tabel dibuat otomatis)
 .env.example            daftar environment variable yang harus diisi di Vercel
@@ -129,22 +129,48 @@ Menu **Aktivitas**:
 - **Hanya admin** yang melihat formulir *Rekam aktivitas* (nama mahasiswa, pertemuan, keterangan opsional) (nama mahasiswa, jumlah poin, pertemuan, keterangan opsional) dan tabel *Riwayat rekaman* dengan tombol ubah dan hapus. Satu rekaman bisa berisi beberapa poin.
 - Rekaman langsung tersimpan di database dan langsung terlihat semua mahasiswa.
 
+## Tugas & Monitoring
+
+Menu **Tugas** berisi tugas individu dan tugas kelompok. Website tidak menerima pengumpulan file; mahasiswa mengumpulkan sesuai petunjuk (misalnya lewat link yang dicantumkan admin).
+
+**Admin** (Nur Achmad Taufiq) mengisi formulir di menu Tugas:
+- Jenis (individu/kelompok), judul, pertemuan (opsional), deskripsi, link petunjuk/pengumpulan (opsional).
+- Deadline berupa tanggal dan jam, selalu dalam **WIB**.
+- Untuk tugas kelompok: susunan kelompok dibuat per tugas. Tambah kelompok lalu pilih anggota dari daftar mahasiswa, atau pakai **Acak** untuk membagi semua mahasiswa ke N kelompok. Daftar "Belum berkelompok" membantu memastikan tidak ada yang terlewat.
+- Lampiran (maks. 10 per tugas): unggah file PDF/Word/Excel/PowerPoint/CSV/TXT/ZIP/gambar maks. **4 MB** per file, atau tambahkan link (Google Drive, dsb.) untuk file yang lebih besar.
+- Tugas bisa diubah dan dihapus. Lampiran file ikut terhapus bila dilepas dari tugas atau tugasnya dihapus.
+
+Setiap tugas baru dan setiap perubahan deadline mengirim notifikasi ke semua pengguna. Mahasiswa melihat hitung mundur deadline dan kelompoknya sendiri ("Kelompokmu").
+
+Menu **Monitoring** muncul untuk akun dosen (dan admin): ringkasan jumlah tugas, yang berjalan, yang deadline-nya ≤ 48 jam, dan yang sudah lewat, beserta rincian kelompok dan lampiran per tugas. Dosen tidak melihat menu Tugas versi mahasiswa dan tidak bisa mengubah tugas.
+
+### Memasang penyimpanan lampiran (Vercel Blob, sekali saja)
+
+Lampiran file disimpan di **Vercel Blob** (gratis di paket Hobby). Tanpa langkah ini, tugas tetap bisa dibuat dan lampiran berupa link tetap bisa dipakai; hanya tombol **Unggah file** yang menampilkan pesan bahwa penyimpanan belum dipasang.
+
+1. Di dashboard Vercel, buka proyek → tab **Storage** → **Create Database** → pilih **Blob** → **Continue**.
+2. Beri nama (mis. `pp-lab-lampiran`), pilih akses **Public**, lalu **Create**.
+3. Hubungkan ke proyek ini (**Connect Project**) untuk semua environment. Pastikan Vercel menambahkan environment variable `BLOB_READ_WRITE_TOKEN` (cek di Settings → Environment Variables).
+4. **Deployments** → titik tiga pada deployment terbaru → **Redeploy**.
+
+Catatan: file lampiran bersifat publik bagi siapa pun yang memegang link-nya (link berisi kode acak dan hanya tampil untuk pengguna yang sudah masuk). Jangan unggah dokumen rahasia.
+
 ## Akun dosen (lihat-saja)
 
 Akun dosen diatur di `data/mahasiswa.js` (`PP_DOSEN`; ubah `nama` sesuai dosen pengampu, bisa lebih dari satu akun) dan masuk dengan kata sandi `DOSEN_PASSWORD` dari Environment Variables Vercel. Di halaman masuk, akun dosen tampil di kelompok **Dosen** pada daftar nama.
 
-Dosen dapat membuka **Beranda** (materi, rekaman, dan keaktifan kelas), **Ringkasan Materi**, **Video Rekaman**, dan **Aktivitas**. Semua yang berkaitan dengan latihan soal (paket soal, nilai, Leaderboard nilai, Rekap Kelas) tidak ditampilkan, dan server juga tidak mengirim data nilai ke akun dosen. Dosen tidak bisa merekam poin atau mengelola konten. Akun dosen hanya tersedia di versi online.
+Dosen dapat membuka **Beranda** (materi, rekaman, tugas terdekat, dan keaktifan kelas), **Ringkasan Materi**, **Video Rekaman**, **Aktivitas**, dan **Monitoring** tugas. Semua yang berkaitan dengan latihan soal (paket soal, nilai, Leaderboard nilai, Rekap Kelas) tidak ditampilkan, dan server juga tidak mengirim data nilai ke akun dosen. Dosen tidak bisa merekam poin atau mengelola konten. Akun dosen hanya tersedia di versi online.
 
 ## Keamanan
 
-- Kata sandi admin, PIN tutor, dan kunci database hanya ada di environment variable Vercel, tidak di kode.
+- Kata sandi admin, PIN tutor, token Blob, dan kunci database hanya ada di environment variable Vercel, tidak di kode.
 - Setelah masuk, browser menerima token bertanda tangan (berlaku 30 hari). Server hanya menyimpan nilai atas NIM pemilik token, dan hanya token admin yang bisa mengubah aktivitas.
 - Server memeriksa kewajaran setiap nilai (rentang, konsistensi akurasi + kecepatan). Penilaian tetap dihitung di browser, jadi mahasiswa yang sangat paham teknis masih bisa mengirim nilai buatan atas namanya sendiri. Untuk latihan kelas risiko ini wajar; bila perlu, cek kejanggalan lewat Rekap Kelas atau SQL Editor Neon.
 - Login mahasiswa memakai NIM, yang bukan rahasia. Siapa pun yang tahu NIM temannya bisa masuk sebagai temannya.
 
 ## Biaya
 
-Vercel paket **Hobby** dan Neon paket **Free** cukup untuk satu kelas dan tidak memerlukan kartu kredit. Bila batas pemakaian gratis tercapai, layanan berhenti sementara sampai periode berikutnya, tidak ditagih otomatis.
+Vercel paket **Hobby** (termasuk Blob untuk lampiran) dan Neon paket **Free** cukup untuk satu kelas dan tidak memerlukan kartu kredit. Bila batas pemakaian gratis tercapai, layanan berhenti sementara sampai periode berikutnya, tidak ditagih otomatis.
 
 ## Versi satu file (offline)
 

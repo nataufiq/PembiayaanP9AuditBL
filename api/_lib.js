@@ -8,6 +8,7 @@
    - ADMIN_PASSWORD  : kata sandi admin (Nur Achmad Taufiq)
    - TUTOR_PIN       : PIN untuk beralih ke peran Tutor
    - DOSEN_PASSWORD  : kata sandi akun dosen (lihat-saja)
+   - BLOB_READ_WRITE_TOKEN (atau BLOB_STORE_ID) : otomatis terisi saat Vercel Blob dipasang; untuk lampiran tugas
    ========================================================= */
 import { neon } from '@neondatabase/serverless';
 import crypto from 'node:crypto';
@@ -60,6 +61,14 @@ export function ensureSchema(){
       link TEXT NOT NULL DEFAULT '', ref TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
     await sql`CREATE INDEX IF NOT EXISTS notif_ref_idx ON notif (ref)`;
     await sql`CREATE TABLE IF NOT EXISTS notif_read (nim TEXT PRIMARY KEY, last_id BIGINT NOT NULL DEFAULT 0)`;
+    // Tugas individu & kelompok; kelompok = [{nama, anggota:[nim,...]}] disimpan sebagai JSON
+    await sql`CREATE TABLE IF NOT EXISTS tugas (
+      id BIGSERIAL PRIMARY KEY, jenis TEXT NOT NULL CHECK (jenis IN ('individu','kelompok')),
+      tm INT, judul TEXT NOT NULL, deskripsi TEXT NOT NULL DEFAULT '', link TEXT NOT NULL DEFAULT '',
+      deadline TIMESTAMPTZ NOT NULL, kelompok JSONB NOT NULL DEFAULT '[]'::jsonb,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ)`;
+    // Lampiran tugas: [{nama, url, jenis:"file"|"link", ukuran}]
+    await sql`ALTER TABLE tugas ADD COLUMN IF NOT EXISTS lampiran JSONB NOT NULL DEFAULT '[]'::jsonb`;
   })().catch(e => { _ready = null; throw e; });
   return _ready;
 }
@@ -159,6 +168,16 @@ export function need(cond, msg){ if (!cond) throw new HttpError(400, msg); }
 /** Akun dosen hanya boleh melihat; tolak tindakan yang menyimpan data latihan */
 export function noDosen(user, msg = 'Akun dosen hanya dapat melihat, tidak dapat mengerjakan latihan soal.'){ if (user && user.dosen) throw new HttpError(403, msg); }
 export function nameOf(nim){ return config().byNim.get(nim)?.nama || nim; }
+
+/* ---------- Penyimpanan file (Vercel Blob) ---------- */
+/** Modul @vercel/blob (atau tiruan saat pengujian lokal) */
+export async function blob(){ return globalThis.__PP_TEST_BLOB__ || await import('@vercel/blob'); }
+/** URL file milik Vercel Blob (yang boleh dihapus oleh server) */
+export const isBlobUrl = u => { try { return /\.blob\.vercel-storage\.com$/.test(new URL(u).hostname) || (globalThis.__PP_TEST_BLOB__ && u.startsWith('https://test-blob.local/')); } catch { return false; } };
+export async function delBlobs(urls){
+  const list = urls.filter(isBlobUrl); if (!list.length) return;
+  try { await (await blob()).del(list); } catch (e) { console.error('Gagal menghapus lampiran', e); }
+}
 
 /* ---------- Notifikasi ---------- */
 /** Buat notifikasi. nim = null → untuk semua mahasiswa. ref menautkan notifikasi ke datanya
