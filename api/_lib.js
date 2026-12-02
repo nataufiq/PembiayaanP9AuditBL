@@ -7,6 +7,7 @@
    - TOKEN_SECRET    : teks acak panjang untuk menandatangani token login
    - ADMIN_PASSWORD  : kata sandi admin (Nur Achmad Taufiq)
    - TUTOR_PIN       : PIN untuk beralih ke peran Tutor
+   - DOSEN_PASSWORD  : kata sandi akun dosen (lihat-saja)
    ========================================================= */
 import { neon } from '@neondatabase/serverless';
 import crypto from 'node:crypto';
@@ -71,7 +72,9 @@ export function config(){
     const ctx = { window: {} };
     vm.runInNewContext(fs.readFileSync(file, 'utf8'), ctx, { timeout: 500 });
     const roster = ctx.window.PP_MAHASISWA || [];
-    _cfg = { roster, adminNim: String(ctx.window.PP_ADMIN_NIM || ''), byNim: new Map(roster.map(m => [m.nim, m])) };
+    const dosen = (ctx.window.PP_DOSEN || []).filter(d => d && d.id);
+    _cfg = { roster, adminNim: String(ctx.window.PP_ADMIN_NIM || ''), byNim: new Map(roster.map(m => [m.nim, m])),
+             dosenById: new Map(dosen.map(d => [String(d.id), d])) };
   }
   return _cfg;
 }
@@ -97,7 +100,9 @@ export function readToken(req){
   if (sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return null;
   try {
     const p = JSON.parse(Buffer.from(body, 'base64url').toString());
-    if (!p.exp || p.exp < Date.now() || !config().byNim.has(p.nim)) return null;
+    const c = config();
+    if (!p.exp || p.exp < Date.now()) return null;
+    if (p.dosen ? !c.dosenById.has(p.nim) : !c.byNim.has(p.nim)) return null;
     return p;
   } catch { return null; }
 }
@@ -151,6 +156,8 @@ export function route(methods, { auth = false } = {}){
 export const isTm = v => typeof v === 'string' && /^tm(0[1-9]|1[0-4])$/.test(v);
 export const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 export function need(cond, msg){ if (!cond) throw new HttpError(400, msg); }
+/** Akun dosen hanya boleh melihat; tolak tindakan yang menyimpan data latihan */
+export function noDosen(user, msg = 'Akun dosen hanya dapat melihat, tidak dapat mengerjakan latihan soal.'){ if (user && user.dosen) throw new HttpError(403, msg); }
 export function nameOf(nim){ return config().byNim.get(nim)?.nama || nim; }
 
 /* ---------- Notifikasi ---------- */

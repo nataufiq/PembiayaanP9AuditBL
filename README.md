@@ -49,6 +49,7 @@ tools/build_offline.py  pembuat versi satu file (opsional)
 | `TOKEN_SECRET` | teks acak panjang (min. 32 karakter), mis. hasil pengelola kata sandi |
 | `ADMIN_PASSWORD` | kata sandi admin (Nur Achmad Taufiq) |
 | `TUTOR_PIN` | PIN untuk peran Tutor |
+| `DOSEN_PASSWORD` | kata sandi akun dosen |
 
 **5. Deploy ulang.** *Deployments* → titik tiga pada deployment teratas → **Redeploy**. Buka website: kartu profil menunjukkan *Online · tersimpan di database*. Tabel database dibuat otomatis saat pertama dipakai.
 
@@ -125,6 +126,12 @@ Menu **Aktivitas**:
 - **Semua mahasiswa** melihat leaderboard poin keaktifan: total poin, poin per pertemuan, dan rincian tiap aktivitas (ketuk nama).
 - **Hanya admin** yang melihat formulir *Rekam aktivitas* (nama mahasiswa, pertemuan, keterangan opsional) (nama mahasiswa, jumlah poin, pertemuan, keterangan opsional) dan tabel *Riwayat rekaman* dengan tombol ubah dan hapus. Satu rekaman bisa berisi beberapa poin.
 - Rekaman langsung tersimpan di database dan langsung terlihat semua mahasiswa.
+
+## Akun dosen (lihat-saja)
+
+Akun dosen diatur di `data/mahasiswa.js` (`PP_DOSEN`; ubah `nama` sesuai dosen pengampu, bisa lebih dari satu akun) dan masuk dengan kata sandi `DOSEN_PASSWORD` dari Environment Variables Vercel. Di halaman masuk, akun dosen tampil di kelompok **Dosen** pada daftar nama.
+
+Dosen dapat membuka **Beranda** (ringkasan kelas), **Ringkasan Materi**, **Video Rekaman**, **Leaderboard**, **Aktivitas**, dan **Rekap Kelas**, tetapi **tidak bisa mengerjakan latihan soal** dan tidak bisa merekam poin atau mengelola konten. Pembatasan ini juga diperiksa di server. Akun dosen hanya tersedia di versi online.
 
 ## Keamanan
 

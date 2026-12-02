@@ -1,9 +1,10 @@
 /* POST /api/role  { role: "tutor"|"mahasiswa", pin }
    Peran Tutor membuka Rekap Kelas; PIN dicek terhadap TUTOR_PIN. Mengembalikan token baru. */
-import { route, signToken, safeEqual, HttpError, need } from './_lib.js';
+import { route, signToken, safeEqual, HttpError, need, noDosen } from './_lib.js';
 
 export default route({
   POST: async ({ body, user }) => {
+    noDosen(user, 'Akun dosen sudah dapat melihat Rekap Kelas tanpa beralih peran.');
     const role = body.role === 'tutor' ? 'tutor' : 'mahasiswa';
     if (role === 'tutor'){
       const pin = process.env.TUTOR_PIN;

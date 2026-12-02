@@ -33,3 +33,11 @@ window.PP_MAHASISWA = [
    Kata sandi admin dan PIN Tutor TIDAK ditulis di sini; keduanya disimpan
    sebagai environment variable di Vercel (ADMIN_PASSWORD dan TUTOR_PIN). */
 window.PP_ADMIN_NIM = "4213250150";   // Nur Achmad Taufiq
+
+/* DOSEN — akun lihat-saja: bisa membuka Ringkasan Materi, Video Rekaman,
+   Leaderboard, Aktivitas, dan Rekap Kelas, tetapi TIDAK bisa mengerjakan
+   latihan soal. Masuk dengan kata sandi dari environment variable
+   DOSEN_PASSWORD di Vercel (hanya versi online). Ubah nama sesuai dosen. */
+window.PP_DOSEN = [
+  {id:"dosen", nama:"Dosen Pengampu"}
+];

@@ -1,7 +1,7 @@
 /* /api/attempts
    GET  → semua hasil pengerjaan kelas (untuk leaderboard & rekap)
    POST → simpan satu hasil paket milik pengguna yang sedang masuk */
-import { route, db, isTm, num, need, nameOf } from './_lib.js';
+import { route, db, isTm, num, need, nameOf, noDosen } from './_lib.js';
 
 const toClient = r => ({
   id: Number(r.id), user: { key: r.nim, nim: r.nim, name: nameOf(r.nim) },
@@ -15,6 +15,7 @@ export default route({
     return { items: rows.map(toClient) };
   },
   POST: async ({ body: a, user }) => {
+    noDosen(user);
     need(isTm(a.tm), 'Pertemuan tidak valid.');
     need(Number.isInteger(a.pkg) && a.pkg >= 0 && a.pkg <= 9, 'Paket tidak valid.');
     need(Number.isInteger(a.n) && a.n >= 1 && a.n <= 100, 'Jumlah soal tidak valid.');
