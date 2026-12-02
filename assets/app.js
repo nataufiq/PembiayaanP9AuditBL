@@ -176,7 +176,8 @@ async function sync(force){
   if(!API.online||!API.token) return;
   if(!force&&REMOTE.loaded&&Date.now()-REMOTE.last<10000) return;
   await flushPending();
-  const [a,p,k,c]=await Promise.all([API.call('attempts'),API.call('progress'),API.call('aktivitas'),API.call('konten'),fetchNotif()]);
+  const dsn=isDosen(), none=Promise.resolve({items:[]});   // dosen: tanpa data latihan soal
+  const [a,p,k,c]=await Promise.all([dsn?none:API.call('attempts'),dsn?none:API.call('progress'),API.call('aktivitas'),API.call('konten'),fetchNotif()]);
   REMOTE.attempts=a.items; REMOTE.progress=p.items; REMOTE.akt=k.items; REMOTE.konten=c.items; REMOTE.last=Date.now(); REMOTE.loaded=true;
 }
 /** Hasil paket yang gagal terkirim disimpan dulu, lalu dikirim ulang saat sync */
@@ -327,7 +328,7 @@ function profileHTML(){
     <div class="profile-top"><span class="avatar">${esc(initials(S.user.nama))}</span>
       <div style="min-width:0"><p class="profile-name">${esc(S.user.nama)}</p><p class="profile-sub"><span class="admin-badge dosen-badge">Dosen</span> ${KELAS?'Kelas '+esc(KELAS):''}</p></div></div>
     <p class="conn ${API.online?'on':''}"><i></i>${API.online?'Online · tersimpan di database':'Offline'}</p>
-    <p class="dosen-note">Akun lihat-saja: materi, rekaman, leaderboard, aktivitas, dan rekap kelas.</p>
+    <p class="dosen-note">Akun lihat-saja: ringkasan materi, video rekaman, dan aktivitas kelas.</p>
     <div class="profile-foot"><span class="role-badge">${icon('users')}Akun dosen</span><button class="link-btn" data-act="logout">Keluar</button></div>
   </article>`;
   const u=S.user, mine=myAttempts();
@@ -352,8 +353,10 @@ function profileHTML(){
 function renderProfile(){ $('#profileSide').innerHTML=profileHTML(); const m=$('#profileHome'); if(m) m.innerHTML=profileHTML(); renderRoleNav(); }
 /** Tampilkan menu khusus peran (mis. Rekap Kelas hanya untuk Tutor) */
 function renderRoleNav(){
-  // Rekap Kelas: peran Tutor atau akun Dosen
-  $$('[data-role-only]').forEach(b=>b.hidden=!(b.dataset.roleOnly===S.role||(b.dataset.roleOnly==='tutor'&&isDosen())));
+  // Rekap Kelas hanya untuk peran Tutor; Leaderboard nilai disembunyikan untuk dosen
+  $$('[data-role-only]').forEach(b=>b.hidden=b.dataset.roleOnly!==S.role||isDosen());
+  $$('.nav-btn[data-tab="board"]').forEach(b=>b.hidden=isDosen());
+  const sub=$('.sidebar .brand small'); if(sub){ if(!sub.dataset.label) sub.dataset.label=sub.textContent; sub.textContent=isDosen()?'Materi & aktivitas kelas':sub.dataset.label; }
   // Untuk dosen, menu pertama menjadi "Beranda" (tidak ada latihan soal)
   $$('.nav-btn[data-tab="home"]').forEach(b=>{ const t=[...b.childNodes].find(n=>n.nodeType===3&&n.textContent.trim()); if(!b.dataset.label) b.dataset.label=t?t.textContent:''; if(t) t.textContent=isDosen()?'Beranda':b.dataset.label; });
 }
@@ -469,26 +472,24 @@ function animateDash(){
   }));
 }
 
-/* M1c. Beranda dosen — ringkasan kelas (tanpa latihan soal) */
+/* M1c. Beranda dosen — materi, rekaman, dan aktivitas kelas (tanpa data latihan soal) */
 function viewDosenHome(){
   setCrumb('<b>Beranda</b>');
-  const rows=rekapRows(), active=rows.filter(r=>r.tries), vals=active.filter(r=>r.avg!=null).map(r=>r.avg);
-  const classAvg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
-  const totalPts=aktData().reduce((s,r)=>s+(r.poin||1),0);
+  const board=aktBoard('all'), totalPts=board.reduce((s,r)=>s+r.total,0);
   const nVid=TMS.reduce((s,t)=>s+videosOf(t.no).length,0), nLink=READY.reduce((s,t)=>s+[...(t.tautan||[]),...kontenOf('tautan',t.no)].length,0);
-  const top=aktBoard('all').slice(0,5);
+  const tmWithVid=TMS.filter(t=>videosOf(t.no).length).length;
   mount(`
   <header class="page-head"><div>
     <p class="eyebrow">Akun Dosen · ${esc(window.PP_MATKUL||'')}</p>
     <h1>${greeting()}, ${esc(S.user.nama)}.</h1>
-    <p class="lead">Pantau materi, rekaman, dan keaktifan kelas ${esc(KELAS)}. Akun dosen hanya dapat melihat; latihan soal khusus untuk mahasiswa.</p>
+    <p class="lead">Lihat ringkasan materi, video rekaman, dan keaktifan kelas ${esc(KELAS)} per pertemuan.</p>
   </div></header>
   <div class="mobile-only" id="profileHome">${profileHTML()}</div>
   <section class="kpis" aria-label="Ringkasan kelas">
-    <div class="kpi">${ringSVG(ROSTER.length?active.length/ROSTER.length:0)}<div><b>${active.length}/${ROSTER.length}</b><span>Mahasiswa aktif berlatih</span></div></div>
-    <div class="kpi" style="animation-delay:60ms"><span class="kpi-ico">${icon('chart')}</span><div><b>${classAvg!=null?fmt1(classAvg):'–'}</b><span>Rata-rata nilai kelas</span></div></div>
-    <div class="kpi" style="animation-delay:120ms"><span class="kpi-ico">${icon('spark')}</span><div><b>${totalPts.toLocaleString('id-ID')}</b><span>Total poin aktivitas</span></div></div>
-    <div class="kpi" style="animation-delay:180ms"><span class="kpi-ico">${icon('video')}</span><div><b>${nVid}</b><span>Video · ${nLink} materi inti</span></div></div>
+    <div class="kpi">${ringSVG(ROSTER.length?board.length/ROSTER.length:0)}<div><b>${board.length}/${ROSTER.length}</b><span>Mahasiswa memiliki poin aktivitas</span></div></div>
+    <div class="kpi" style="animation-delay:60ms"><span class="kpi-ico">${icon('spark')}</span><div><b>${totalPts.toLocaleString('id-ID')}</b><span>Total poin aktivitas</span></div></div>
+    <div class="kpi" style="animation-delay:120ms"><span class="kpi-ico">${icon('video')}</span><div><b>${nVid}</b><span>Video rekaman · ${tmWithVid} pertemuan</span></div></div>
+    <div class="kpi" style="animation-delay:180ms"><span class="kpi-ico">${icon('book')}</span><div><b>${READY.length}/${TMS.length}</b><span>Pertemuan bermateri · ${nLink} materi inti</span></div></div>
   </section>
   <section class="dash-row">
     <div class="panel">
@@ -499,13 +500,13 @@ function viewDosenHome(){
     </div>
     <div class="panel">
       <div class="panel-head"><h3>Teraktif di kelas</h3><button class="link-btn" data-tab="akt">Lihat semua</button></div>
-      ${top.length?`<ul class="mini-list">${top.map((r,i)=>`<li><span>${i+1}. ${esc(r.nama)}</span><span class="pts-pill">${r.total.toLocaleString('id-ID')}</span></li>`).join('')}</ul>`:`<div class="sb-empty">Belum ada poin aktivitas yang direkam.</div>`}
+      ${board.length?`<ul class="mini-list">${board.slice(0,5).map((r,i)=>`<li><span>${i+1}. ${esc(r.nama)}</span><span class="pts-pill">${r.total.toLocaleString('id-ID')}</span></li>`).join('')}</ul>`:`<div class="sb-empty">Belum ada poin aktivitas yang direkam.</div>`}
     </div>
   </section>
   <section class="dosen-links">
-    <button class="btn btn-ghost" data-tab="rekap">${icon('users')}Rekap kelas</button>
-    <button class="btn btn-ghost" data-tab="board">${icon('trophy')}Leaderboard nilai</button>
+    <button class="btn btn-ghost" data-tab="akt">${icon('spark')}Leaderboard aktivitas</button>
     <button class="btn btn-ghost" data-tab="video">${icon('video')}Video rekaman</button>
+    <button class="btn btn-ghost" data-tab="learn">${icon('book')}Ringkasan materi</button>
   </section>`);
   animateDash();
 }
@@ -530,7 +531,7 @@ function viewRekap(){
   rows.sort((a,b)=>(b.avg??-1)-(a.avg??-1)||a.m.nama.localeCompare(b.m.nama,'id'));
   mount(`
   <header class="page-head"><div>
-    <p class="eyebrow">${isDosen()?'Akun Dosen':'Mode Tutor'} · Kelas ${esc(KELAS)}</p>
+    <p class="eyebrow">Mode Tutor · Kelas ${esc(KELAS)}</p>
     <h1>Rekap kelas</h1>
     <p class="lead">Nilai setiap mahasiswa per pertemuan (rata-rata nilai terbaik tiap paket). ${API.online?'Data diambil langsung dari database kelas.':'Mode offline: hanya memuat pengerjaan di browser perangkat ini.'}</p>
   </div><button class="btn btn-ghost" data-act="csv">${icon('download')}Unduh CSV</button></header>
@@ -1188,7 +1189,8 @@ function setTab(tab){
 }
 function renderTab(tab){
   setNav(tab); S.reader=null;
-  if(tab==='rekap'&&S.role!=='tutor'&&!isDosen()) tab='home';
+  if(tab==='rekap'&&S.role!=='tutor') tab='home';
+  if(isDosen()&&(tab==='board'||tab==='rekap')) tab='home';   // dosen: tanpa data latihan soal
   setNav(tab);
   if(tab==='video') S.video.tm=null;
   ({home:viewHome,learn:viewLearn,board:viewBoard,rekap:viewRekap,akt:viewAkt,video:viewVideo})[tab]();
@@ -1251,7 +1253,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Enter'&&S.quiz.answers[S.quiz.i]){ e.preventDefault(); nextQ() }
 });
 
-/* ---------- O. LOGIN (nama + NIM dari daftar kelas) ---------- */
+/* ---------- O. LOGIN (nama + password; password mahasiswa = NIM) ---------- */
 function setupGate(){
   $('#gateCats').innerHTML=READY.map(c=>`<span>TM ${c.no} · ${esc(c.singkat||c.judul)}</span>`).join('')||'<span>Materi menyusul</span>';
   $('#gateRoster').textContent=`${ROSTER.length} mahasiswa terdaftar · Kelas ${KELAS}`;
@@ -1259,12 +1261,12 @@ function setupGate(){
   const mhs=ROSTER.slice().sort((a,b)=>a.nama.localeCompare(b.nama,'id')).map(m=>`<option value="${esc(m.nim)}">${esc(m.nama)}</option>`).join('');
   sel.innerHTML='<option value="">Pilih namamu…</option>'+(DOSEN.length?`<optgroup label="Dosen">${DOSEN.map(d=>`<option value="${esc(d.id)}" data-dosen="1">${esc(d.nama)}</option>`).join('')}</optgroup><optgroup label="Mahasiswa">${mhs}</optgroup>`:mhs);
 }
-/** Akun admin memakai kata sandi; akun lain memakai NIM */
+/** Semua akun memakai kolom "Password" (mahasiswa: NIM; admin & dosen: kata sandi dari server) */
 function syncGateField(){
-  const dos=DOSEN.some(d=>d.id===$('#inName').value), adm=$('#inName').value===ADMIN_NIM||dos, inp=$('#inNim');
-  $('label[for=inNim]').textContent=dos?'Kata sandi dosen':adm?'Kata sandi admin':'NIM';
-  inp.type=adm?'password':'text'; inp.inputMode=adm?'text':'numeric';
-  inp.maxLength=adm?64:12; inp.placeholder=adm?'Kata sandi':'10 digit NIM';
+  const inp=$('#inNim');
+  $('label[for=inNim]').textContent='Password';
+  inp.type='password'; inp.inputMode='text';
+  inp.maxLength=64; inp.placeholder='Masukkan password';
   $('#gateErr').textContent='';
 }
 $('#inName').addEventListener('change',()=>{ $('#inNim').value=''; syncGateField(); });
@@ -1273,7 +1275,7 @@ $('#gateForm').addEventListener('submit',async e=>{
   const pickNim=$('#inName').value, raw=$('#inNim').value, adm=pickNim===ADMIN_NIM||DOSEN.some(d=>d.id===pickNim);
   const err=m=>{$('#gateErr').textContent=m};
   if(!pickNim){ err('Pilih namamu dari daftar kelas.'); $('#inName').focus(); return }
-  if(!raw){ err(adm?'Masukkan kata sandi admin.':'Masukkan NIM untuk konfirmasi.'); $('#inNim').focus(); return }
+  if(!raw){ err('Masukkan password.'); $('#inNim').focus(); return }
   const dsn=DOSEN.find(x=>x.id===pickNim);
   const m=dsn?{nim:dsn.id,nama:dsn.nama}:ROSTER.find(x=>x.nim===pickNim);
   if(!m){ err('Nama tidak terdaftar.'); return }
@@ -1287,11 +1289,11 @@ $('#gateForm').addEventListener('submit',async e=>{
     finally{ btn.disabled=false }
   } else {
     if(adm){ err('Akun admin hanya bisa masuk di versi online (Vercel).'); return }
-    if(m.nim!==raw.replace(/\D/g,'')){ err('NIM tidak cocok dengan nama yang dipilih.'); $('#inNim').focus(); return }
+    if(m.nim!==raw.trim()){ err('Password salah.'); $('#inNim').select(); return }
     S.user={nim:m.nim,nama:m.nama,admin:false};
   }
   store.set(KEY.user,S.user); S.role='mahasiswa'; store.set(KEY.role,'mahasiswa');
-  if(!getNotifs().length) pushNotifSilent(S.user.dosen?`Selamat datang, ${m.nama}. Akun dosen dapat melihat materi, rekaman, leaderboard, aktivitas, dan rekap kelas.`:`Selamat datang, ${m.nama.split(' ')[0]}! Pilih pertemuan di menu Latihan Soal untuk memulai.`);
+  if(!getNotifs().length) pushNotifSilent(S.user.dosen?`Selamat datang, ${m.nama}. Akun dosen dapat melihat ringkasan materi, video rekaman, dan aktivitas kelas.`:`Selamat datang, ${m.nama.split(' ')[0]}! Pilih pertemuan di menu Latihan Soal untuk memulai.`);
   boot();
 });
 function pushNotifSilent(text){ const list=getNotifs(); list.unshift({text,type:'info',t:Date.now(),read:false}); store.set(notifKey(),list) }

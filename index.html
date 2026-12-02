@@ -54,7 +54,7 @@
       <h1><span class="ln"><span>Pembiayaan</span></span><span class="ln"><span>Pemerintah</span></span><span class="ln"><span><b>Lab.</b></span></span></h1>
       <p class="hero-lead stagger" style="transition-delay:.25s">Ringkasan materi, paket soal bertimer, dan pembahasan langkah demi langkah untuk setiap pertemuan. Belajar cara negara merencanakan, menganggarkan, dan membiayai pembangunan.</p>
       <div class="hero-cta stagger" style="transition-delay:.35s">
-        <button class="pill pill-amber" type="button" data-go="gate">Mulai latihan <span data-icon="arrow"></span></button>
+        <button class="pill pill-amber" type="button" data-go="gate">Mulai Telusuri <span data-icon="arrow"></span></button>
         <a class="pill pill-line" href="#pertemuan" style="text-decoration:none">Lihat pertemuan</a>
       </div>
       <p class="hero-meta stagger" style="transition-delay:.45s"><span>Pertemuan tersedia <b id="heroTm">–</b></span><span>5 paket per pertemuan</span><span>Bisa dibuka offline</span></p>
@@ -116,13 +116,13 @@
 
   <section class="cta-band reveal">
     <h2>Siap menguji pemahamanmu <b>minggu ini?</b></h2>
-    <button class="pill pill-amber" type="button" data-go="gate">Masuk dengan NIM <span data-icon="arrow"></span></button>
+    <button class="pill pill-amber" type="button" data-go="gate">Masuk sekarang <span data-icon="arrow"></span></button>
   </section>
   <footer class="l-foot"><span>Pembiayaan Pemerintah Lab · PKN STAN</span><span>Data nilai tersimpan di browser perangkatmu.</span></footer>
 </div>
 
 <!-- =========================================================
-     3. GERBANG MASUK — nama + NIM dicocokkan dengan data/mahasiswa.js
+     3. GERBANG MASUK — nama + password (mahasiswa: NIM) dicek dengan data/mahasiswa.js / server
      ========================================================= -->
 <main id="gate" class="gate" hidden="">
   <section class="gate-art" aria-label="Tentang aplikasi">
@@ -138,17 +138,17 @@
     <div class="gate-top"><button class="btn-text" type="button" data-go="landing"><span data-icon="back"></span>Beranda</button><button class="theme-btn" type="button" data-theme-toggle aria-label="Ganti tema"><span data-icon="sun" class="i-sun"></span><span data-icon="moon" class="i-moon"></span></button></div>
     <form class="gate-form" id="gateForm" novalidate="">
       <h2>Masuk</h2>
-      <p>Pilih namamu dari daftar kelas, lalu konfirmasi dengan NIM. Dosen memilih akun dosen dan memakai kata sandi.</p>
+      <p>Pilih namamu dari daftar, lalu masukkan password.</p>
       <div class="field">
         <label for="inName">Nama mahasiswa</label>
         <select id="inName" name="name" required=""></select>
       </div>
       <div class="field">
-        <label for="inNim">NIM</label>
-        <input id="inNim" name="nim" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="10 digit NIM" required="">
+        <label for="inNim">Password</label>
+        <input id="inNim" name="password" type="password" maxlength="64" autocomplete="current-password" placeholder="Masukkan password" required="">
       </div>
       <p class="field-err" id="gateErr" role="alert"></p>
-      <button class="btn btn-primary" type="submit">Mulai latihan <span data-icon="arrow"></span></button>
+      <button class="btn btn-primary" type="submit">Mulai Telusuri <span data-icon="arrow"></span></button>
       <p class="gate-note">Nilai dan leaderboard tersimpan di browser perangkat ini.</p>
     </form>
   </section>

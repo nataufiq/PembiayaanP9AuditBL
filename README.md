@@ -120,7 +120,9 @@ Bentuk link yang diterima: `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.c
 
 ## Akun admin & poin aktivitas
 
-**Admin** adalah Nur Achmad Taufiq (`PP_ADMIN_NIM` di `data/mahasiswa.js`). Akun ini masuk dengan **kata sandi** (`ADMIN_PASSWORD`), bukan NIM; mahasiswa lain masuk dengan NIM.
+Di halaman masuk, semua akun memilih nama lalu mengisi kolom **Password**. Password mahasiswa adalah **NIM** masing-masing; bila salah, pesan yang muncul hanya "Password salah."
+
+**Admin** adalah Nur Achmad Taufiq (`PP_ADMIN_NIM` di `data/mahasiswa.js`). Password-nya diambil dari `ADMIN_PASSWORD`, bukan NIM.
 
 Menu **Aktivitas**:
 - **Semua mahasiswa** melihat leaderboard poin keaktifan: total poin, poin per pertemuan, dan rincian tiap aktivitas (ketuk nama).
@@ -131,7 +133,7 @@ Menu **Aktivitas**:
 
 Akun dosen diatur di `data/mahasiswa.js` (`PP_DOSEN`; ubah `nama` sesuai dosen pengampu, bisa lebih dari satu akun) dan masuk dengan kata sandi `DOSEN_PASSWORD` dari Environment Variables Vercel. Di halaman masuk, akun dosen tampil di kelompok **Dosen** pada daftar nama.
 
-Dosen dapat membuka **Beranda** (ringkasan kelas), **Ringkasan Materi**, **Video Rekaman**, **Leaderboard**, **Aktivitas**, dan **Rekap Kelas**, tetapi **tidak bisa mengerjakan latihan soal** dan tidak bisa merekam poin atau mengelola konten. Pembatasan ini juga diperiksa di server. Akun dosen hanya tersedia di versi online.
+Dosen dapat membuka **Beranda** (materi, rekaman, dan keaktifan kelas), **Ringkasan Materi**, **Video Rekaman**, dan **Aktivitas**. Semua yang berkaitan dengan latihan soal (paket soal, nilai, Leaderboard nilai, Rekap Kelas) tidak ditampilkan, dan server juga tidak mengirim data nilai ke akun dosen. Dosen tidak bisa merekam poin atau mengelola konten. Akun dosen hanya tersedia di versi online.
 
 ## Keamanan
 
