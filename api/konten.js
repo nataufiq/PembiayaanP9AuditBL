@@ -1,6 +1,7 @@
 /* /api/konten — video rekaman & link materi inti yang dikelola admin dari website
    GET    → semua orang
-   POST   { jenis: "video"|"tautan", tm, judul, url, ket } → admin
+   POST   { jenis: "video"|"tautan"|"dokumen", tm, judul, url, ket } → admin
+   dokumen = bahan kuliah dari Google Drive (file, folder, Docs/Slides/Sheets), ditampilkan tersemat
    PUT    { id, jenis, tm, judul, url, ket }                → admin
    DELETE ?id=…                                             → admin
    Hanya link yang disimpan (bukan file), jadi database tetap kecil. */
@@ -10,7 +11,7 @@ const toClient = r => ({ id: String(r.id), jenis: r.jenis, tm: r.tm, judul: r.ju
 function admin(user){ if (!user || !user.admin) throw new HttpError(403, 'Hanya admin yang dapat mengelola konten.'); }
 const YT = /^(www\.|m\.)?(youtube\.com|youtube-nocookie\.com|youtu\.be)$/i;
 function clean(b){
-  const jenis = b.jenis === 'video' ? 'video' : b.jenis === 'tautan' ? 'tautan' : null;
+  const jenis = ['video', 'tautan', 'dokumen'].includes(b.jenis) ? b.jenis : null;
   const tm = Number(b.tm), judul = String(b.judul || '').trim().slice(0, 150), ket = String(b.ket || '').trim().slice(0, 150);
   const raw = String(b.url || '').trim().slice(0, 600);
   need(jenis, 'Jenis konten tidak valid.');
@@ -19,6 +20,7 @@ function clean(b){
   let u; try { u = new URL(raw); } catch { throw new HttpError(400, 'Link tidak valid. Salin link lengkap yang diawali https://'); }
   need(u.protocol === 'https:' || u.protocol === 'http:', 'Link harus diawali https://');
   if (jenis === 'video') need(YT.test(u.hostname), 'Link video harus dari YouTube.');
+  if (jenis === 'dokumen') need(u.protocol === 'https:' && /^(drive|docs)\.google\.com$/.test(u.hostname), 'Link bahan kuliah harus dari Google Drive (drive.google.com atau docs.google.com).');
   return { jenis, tm, judul, url: u.toString(), ket };
 }
 const idOf = v => { const id = Number(v); need(Number.isInteger(id) && id > 0, 'ID konten tidak valid.'); return id; };
@@ -30,8 +32,8 @@ export default route({
     const [r] = await db()`INSERT INTO konten (jenis, tm, judul, url, ket) VALUES (${k.jenis}, ${k.tm}, ${k.judul}, ${k.url}, ${k.ket}) RETURNING *`;
     // Siarkan ke semua mahasiswa
     await notify({ tipe: k.jenis, ref: `konten:${r.id}`,
-      teks: k.jenis === 'video' ? `Video rekaman baru di Pertemuan ${k.tm}: ${k.judul}` : `Materi inti baru di Pertemuan ${k.tm}: ${k.judul}`,
-      link: k.jenis === 'video' ? `video:${k.tm}` : `learn:${k.tm}` });
+      teks: { video: `Video rekaman baru di Pertemuan ${k.tm}: ${k.judul}`, tautan: `Materi inti baru di Pertemuan ${k.tm}: ${k.judul}`, dokumen: `Bahan kuliah baru di Pertemuan ${k.tm}: ${k.judul}` }[k.jenis],
+      link: { video: `video:${k.tm}`, tautan: `learn:${k.tm}`, dokumen: `dok:${k.tm}` }[k.jenis] });
     return { item: toClient(r) };
   },
   PUT: async ({ body, user }) => {

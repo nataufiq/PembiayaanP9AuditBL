@@ -55,6 +55,12 @@ export function ensureSchema(){
       id BIGSERIAL PRIMARY KEY, jenis TEXT NOT NULL CHECK (jenis IN ('video','tautan')),
       tm INT NOT NULL, judul TEXT NOT NULL, url TEXT NOT NULL, ket TEXT NOT NULL DEFAULT '',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ)`;
+    // Jenis "dokumen" = bahan kuliah (link Google Drive, ditampilkan tersemat)
+    await sql`DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'konten_jenis_v2') THEN
+        ALTER TABLE konten DROP CONSTRAINT IF EXISTS konten_jenis_check;
+        ALTER TABLE konten ADD CONSTRAINT konten_jenis_v2 CHECK (jenis IN ('video','tautan','dokumen'));
+      END IF; END $$`;
     // Notifikasi dari server: nim NULL = untuk semua mahasiswa, nim terisi = untuk satu mahasiswa
     await sql`CREATE TABLE IF NOT EXISTS notif (
       id BIGSERIAL PRIMARY KEY, nim TEXT, tipe TEXT NOT NULL, teks TEXT NOT NULL,

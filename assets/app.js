@@ -100,6 +100,8 @@ const ICONS = {
   moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   download:'<path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M5 19.5h14"/>',
   video:'<rect x="3" y="5.5" width="13" height="13" rx="3"/><path d="M16 10.5l5-3v9l-5-3z"/>',
+  folder:'<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M8 13h8"/>',
+  expand:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   task:'<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1"/><path d="M8.5 12.5l2.2 2.2L15.5 10"/>',
   monitor:'<rect x="3" y="4" width="18" height="12.5" rx="2.5"/><path d="M8 20h8M12 16.5V20"/><path d="M6.5 12.5l3-3 2.5 2 4-4"/>',
   paperclip:'<path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.2-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.2 8.2a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4"/>',
@@ -260,7 +262,7 @@ function renderBell(animate){
   b.hidden=!unread; b.textContent=unread>9?'9+':unread;
   if(animate){const bell=$('#bellBtn');bell.classList.remove('ring');void bell.offsetWidth;bell.classList.add('ring')}
 }
-const NOTIF_ICO = {trophy:'trophy',play:'check',video:'video',tautan:'book',tugas:'task',info:'info'};
+const NOTIF_ICO = {trophy:'trophy',play:'check',video:'video',tautan:'book',dokumen:'folder',tugas:'task',info:'info'};
 function renderNotifList(){
   const list=allNotifs();
   $('#notifList').innerHTML = list.length ? list.map(n=>{
@@ -285,6 +287,7 @@ function openNotifLink(link){
   const [k,v]=link.split(':');
   if(k==='akt') return setTab('akt');
   if(k==='tugas') return setTab(isDosen()?'monitor':'tugas');
+  if(k==='dok'){ setNav('dok'); S.dok={tm:+v,idx:0}; return viewDokTm() }
   if(k==='video'){ setNav('video'); S.video={tm:+v,idx:0,play:false}; return viewVideoTm() }
   if(k==='learn'){ const t=tmById('tm'+String(v).padStart(2,'0')); if(t&&t.ready){ setNav('learn'); return openReader(t.id,0) } return setTab('learn') }
 }
@@ -1352,20 +1355,92 @@ function viewMonitor(){
 /* Perbarui hitung mundur setiap 30 detik */
 setInterval(()=>{ $$('[data-cd]').forEach(el=>{ el.textContent=countdown(+el.dataset.cd) }) },30000);
 
+/* M11. BAHAN KULIAH — link Google Drive per pertemuan, ditampilkan tersemat (embed)
+   ---------------------------------------------------------
+   Admin menambah lewat panel (jenis "dokumen" di tabel konten). Semua pengguna, termasuk dosen,
+   membaca langsung di aplikasi. File harus dibagikan "Siapa saja yang memiliki link".
+   --------------------------------------------------------- */
+S.dok = {tm:null, idx:0};
+/** Ubah link Google Drive menjadi {src, kind} yang bisa disematkan; null bila tidak dikenali */
+function driveEmbed(url){
+  let u; try{ u=new URL(url) }catch(e){ return null }
+  if(!/^(drive|docs)\.google\.com$/.test(u.hostname)) return null;
+  let m=u.pathname.match(/\/(document|presentation|spreadsheets)\/d\/([\w-]{10,})/);
+  if(m) return {src:`https://docs.google.com/${m[1]}/d/${m[2]}/preview`,kind:{document:'Google Docs',presentation:'Google Slides',spreadsheets:'Google Sheets'}[m[1]]};
+  m=u.pathname.match(/\/folders\/([\w-]{10,})/);
+  if(m) return {src:`https://drive.google.com/embeddedfolderview?id=${m[1]}#grid`,kind:'Folder Drive'};
+  m=u.pathname.match(/\/file\/d\/([\w-]{10,})/); const id=m?m[1]:(u.searchParams.get('id')||'');
+  if(/^[\w-]{10,}$/.test(id)) return {src:`https://drive.google.com/file/d/${id}/preview`,kind:'File Drive'};
+  return null;
+}
+const dokOf = no => kontenOf('dokumen',no).map(k=>({...k,emb:driveEmbed(k.url)})).filter(k=>k.emb);
+function viewDok(){
+  setCrumb('<b>Bahan Kuliah</b>');
+  const items=TMS.map(t=>({no:t.no,color:t.ready?t.color:'#6b768a',judul:tmTitle(t.no),docs:dokOf(t.no)}));
+  const ready=items.filter(x=>x.docs.length), rest=items.filter(x=>!x.docs.length);
+  mount(`<header class="page-head"><div>
+    <p class="eyebrow">Bahan Kuliah · per pertemuan</p>
+    <h1>Baca bahan kuliah langsung di sini.</h1>
+    <p class="lead">Slide, modul, dan dokumen dari dosen untuk setiap pertemuan, dibuka langsung di aplikasi. Pilih pertemuan untuk mulai membaca.</p>
+  </div></header>
+  ${!API.online?`<div class="akt-status info">${icon('info')}<div><b>Bahan kuliah tersedia di versi online.</b><p>Buka website lewat alamat Vercel untuk membaca bahan kuliah.</p></div></div>`:''}
+  ${isAdmin()?kontenPanel('dokumen'):''}
+  ${ready.length?`<section class="vid-grid" aria-label="Pertemuan dengan bahan kuliah">${ready.map((x,i)=>`
+    <button class="vid-card dok-card" style="--c:${x.color};animation-delay:${i*60}ms" data-dtm="${x.no}">
+      <span class="vid-cover dok-cover"><span class="dok-sheet">${icon('folder')}<i></i><i></i><i></i></span><span class="vid-count">${x.docs.length} bahan</span></span>
+      <span class="vid-body"><span class="tm-no">TM ${x.no}</span><b>${esc(x.judul||'Pertemuan '+x.no)}</b><small>${esc(x.docs[0].judul)}${x.docs.length>1?` dan ${x.docs.length-1} lainnya`:''}</small></span>
+    </button>`).join('')}</section>`
+  :`<div class="empty">${icon('folder')}<p>Belum ada bahan kuliah. Bahan akan muncul di sini setelah diunggah.</p></div>`}
+  ${rest.length?`<p class="section-label">Bahan menyusul</p><div class="locked-grid">${rest.map(x=>`<div class="cat-card locked" style="padding:16px;gap:10px;animation:none" aria-disabled="true"><div class="cat-top"><span class="tm-no" style="--c:#6b768a">TM ${x.no}</span>${icon('folder','')}</div><h2>${esc(x.judul||'Pertemuan '+x.no)}</h2></div>`).join('')}</div>`:''}`);
+}
+function viewDokTm(){
+  const no=S.dok.tm, docs=dokOf(no), t=TMS.find(x=>x.no===no)||{color:'#1c5fb0'};
+  if(!docs.length){ S.dok.tm=null; return viewDok() }
+  S.dok.idx=Math.max(0,Math.min(docs.length-1,S.dok.idx));
+  const d=docs[S.dok.idx];
+  setCrumb(`Bahan Kuliah / <b>Pertemuan ${no}</b>`);
+  mount(`<section class="vid-page" style="--c:${t.ready?t.color:'#1c5fb0'}">
+    <button class="btn-text back" data-act="dback">${icon('back')}Semua bahan kuliah</button>
+    <div class="vid-layout">
+      <div class="vid-main">
+        <div class="dok-frame" id="dokFrame"><iframe src="${esc(d.emb.src)}" title="${esc(d.judul)}" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe></div>
+        <div class="vid-info">
+          <p class="eyebrow" style="color:var(--c)">Pertemuan ${no}${tmTitle(no)?' · '+esc(tmTitle(no)):''} · ${esc(d.emb.kind)}</p>
+          <h1>${esc(d.judul)}</h1>
+          ${d.ket?`<p class="lead">${esc(d.ket)}</p>`:''}
+          <div class="vid-actions">
+            <button class="btn btn-ghost" data-act="dfull">${icon('expand')}Layar penuh</button>
+            ${t.ready?`<button class="btn btn-ghost" data-learn="${t.id}" data-li="0">${icon('book')}Ringkasan materi</button>`:''}
+            <a class="btn btn-ghost" href="${esc(safeUrl(d.url)||'#')}" target="_blank" rel="noopener noreferrer">${icon('arrow')}Buka di Google Drive</a>
+          </div>
+          <p class="dok-note">Tidak tampil? Bahan mungkin belum dibagikan untuk umum. Gunakan tombol Buka di Google Drive.</p>
+        </div>
+      </div>
+      <aside class="playlist" aria-label="Daftar bahan pertemuan ${no}">
+        <p class="panel-head"><b>Daftar bahan</b><span>${docs.length} bahan</span></p>
+        <ol>${docs.map((x,i)=>`<li><button class="pl-item ${i===S.dok.idx?'cur':''}" data-didx="${i}" ${i===S.dok.idx?'aria-current="true"':''}>
+          <span class="pl-thumb dok-thumb">${icon('folder')}${i===S.dok.idx?`<span class="pl-now">Dibuka</span>`:''}</span>
+          <span class="pl-txt"><b>${esc(x.judul)}</b><small>${esc(x.ket||x.emb.kind)}</small></span></button></li>`).join('')}</ol>
+      </aside>
+    </div>
+  </section>`);
+}
+
 /* M9. PANEL ADMIN KONTEN — video rekaman (menu Video) & materi inti (menu Ringkasan)
    Disimpan di tabel `konten` lewat /api/konten. Hanya link yang disimpan. */
 S.konten = {edit:null};
 const KONTEN_LBL = {video:{judul:'Kelola video rekaman',url:'Link YouTube',ph:'https://youtu.be/…',ket:'mis. Sesi 30 November 2026',ico:'video'},
-                    tautan:{judul:'Kelola materi inti',url:'Link materi',ph:'https://drive.google.com/…',ket:'mis. Bahan tayang dosen',ico:'book'}};
+                    tautan:{judul:'Kelola materi inti',url:'Link materi',ph:'https://drive.google.com/…',ket:'mis. Bahan tayang dosen',ico:'book'},
+                    dokumen:{judul:'Unggah bahan kuliah',url:'Link Google Drive',ph:'https://drive.google.com/file/d/…',ket:'mis. Slide dosen, 12 halaman',ico:'folder'}};
 function kontenPanel(jenis){
   const L=KONTEN_LBL[jenis], mine=REMOTE.konten.filter(k=>k.jenis===jenis);
   const ed=S.konten.edit?mine.find(k=>k.id===S.konten.edit):null;
   const defTm=ed?ed.tm:(READY.length?Math.max(...READY.map(t=>t.no)):1);
   return `<form class="panel konten-form" id="kontenForm" data-jenis="${jenis}" autocomplete="off">
-    <div class="panel-head"><h3>${icon(L.ico)}${ed?'Ubah '+(jenis==='video'?'video':'link'):L.judul}</h3><span>${jenis==='video'?'Unggah ke YouTube (Unlisted), lalu tempel link-nya':'Tempel link Google Drive, PDF, atau situs lain'}</span></div>
+    <div class="panel-head"><h3>${icon(L.ico)}${ed?'Ubah '+(jenis==='video'?'video':jenis==='dokumen'?'bahan':'link'):L.judul}</h3><span>${jenis==='video'?'Unggah ke YouTube (Unlisted), lalu tempel link-nya':jenis==='dokumen'?'Unggah ke Google Drive, bagikan “Siapa saja yang memiliki link”, lalu tempel link-nya':'Tempel link Google Drive, PDF, atau situs lain'}</span></div>
     <div class="konten-grid">
       <div class="field"><label for="kTm">Pertemuan</label><select id="kTm">${TMS.map(t=>`<option value="${t.no}" ${t.no===defTm?'selected':''}>Pertemuan ${t.no}${tmTitle(t.no)?' · '+esc(tmTitle(t.no)):''}</option>`).join('')}</select></div>
-      <div class="field"><label for="kJudul">Judul</label><input id="kJudul" maxlength="150" value="${ed?esc(ed.judul):''}" placeholder="${jenis==='video'?'mis. Rekaman kelas TM1':'mis. Slide TM1: Perencanaan Pembangunan'}"></div>
+      <div class="field"><label for="kJudul">Judul</label><input id="kJudul" maxlength="150" value="${ed?esc(ed.judul):''}" placeholder="${jenis==='video'?'mis. Rekaman kelas TM1':jenis==='dokumen'?'mis. Modul TM1: Perencanaan Pembangunan':'mis. Slide TM1: Perencanaan Pembangunan'}"></div>
       <div class="field"><label for="kUrl">${L.url}</label><input id="kUrl" type="url" inputmode="url" maxlength="600" value="${ed?esc(ed.url):''}" placeholder="${L.ph}"></div>
       <div class="field"><label for="kKet">Keterangan <span class="opt-lbl">(opsional)</span></label><input id="kKet" maxlength="150" value="${ed?esc(ed.ket):''}" placeholder="${L.ket}"></div>
     </div>
@@ -1375,10 +1450,10 @@ function kontenPanel(jenis){
       ${mine.slice().sort((a,b)=>a.tm-b.tm||a.t-b.t).map(k=>`<tr class="${S.konten.edit===k.id?'me':''}"><td class="c">${k.tm}</td><td><b>${esc(k.judul)}</b>${k.ket?`<small class="muted" style="display:block">${esc(k.ket)}</small>`:''}</td>
         <td class="k-url"><a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer">${esc(k.url.replace(/^https?:\/\//,''))}</a></td>
         <td class="c"><div class="row-act"><button type="button" class="icon-btn" data-k-edit="${k.id}" aria-label="Ubah ${esc(k.judul)}">${icon('pencil')}</button><button type="button" class="icon-btn danger" data-k-del="${k.id}" aria-label="Hapus ${esc(k.judul)}">${icon('trash')}</button></div></td></tr>`).join('')}
-    </tbody></table></div>`:`<p class="konten-empty">Belum ada ${jenis==='video'?'video':'link materi'} yang ditambahkan dari panel ini.${jenis==='tautan'?' Link tampil di setiap bahasan Ringkasan Materi pertemuan tersebut.':''}</p>`}
+    </tbody></table></div>`:`<p class="konten-empty">Belum ada ${jenis==='video'?'video':jenis==='dokumen'?'bahan kuliah':'link materi'} yang ditambahkan dari panel ini.${jenis==='tautan'?' Link tampil di setiap bahasan Ringkasan Materi pertemuan tersebut.':''}</p>`}
   </form>`;
 }
-function rerenderKonten(){ if(S.tab==='video'&&!S.video.tm) viewVideo(); else if(S.tab==='learn'&&!S.reader) viewLearn(); }
+function rerenderKonten(){ if(S.tab==='dok'&&!S.dok.tm) viewDok(); else if(S.tab==='video'&&!S.video.tm) viewVideo(); else if(S.tab==='learn'&&!S.reader) viewLearn(); }
 async function kontenSubmit(form){
   if(!isAdmin()) return;
   const jenis=form.dataset.jenis, tm=+$('#kTm').value, judul=$('#kJudul').value.trim(), url=$('#kUrl').value.trim(), ket=$('#kKet').value.trim();
@@ -1386,6 +1461,7 @@ async function kontenSubmit(form){
   if(!judul) return err('Judul wajib diisi.');
   if(!/^https?:\/\//i.test(url)) return err('Tempel link lengkap yang diawali https://');
   if(jenis==='video'&&!ytParse(url)) return err('Link YouTube tidak dikenali. Salin dari tombol Bagikan di YouTube.');
+  if(jenis==='dokumen'&&!driveEmbed(url)) return err('Link Google Drive tidak dikenali. Gunakan link file, folder, atau Google Docs/Slides/Sheets.');
   const btn=form.querySelector('button[type=submit]'); btn.disabled=true; btn.classList.add('is-busy');
   try{
     if(S.konten.edit){
@@ -1393,7 +1469,7 @@ async function kontenSubmit(form){
       const i=REMOTE.konten.findIndex(x=>x.id===r.item.id); if(i>=0) REMOTE.konten[i]=r.item; toast('Perubahan disimpan.');
     } else {
       const r=await API.call('konten',{method:'POST',body:{jenis,tm,judul,url,ket}});
-      REMOTE.konten.push(r.item); toast(`${jenis==='video'?'Video':'Link'} ditambahkan ke Pertemuan ${tm}.`);
+      REMOTE.konten.push(r.item); toast(`${jenis==='video'?'Video':jenis==='dokumen'?'Bahan kuliah':'Link'} ditambahkan ke Pertemuan ${tm}.`);
     }
     S.konten.edit=null; rerenderKonten();
   }catch(e){ if(!handleApiError(e)) err(e.message) }
@@ -1543,7 +1619,7 @@ function leaveQuizOk(){
 function setTab(tab){
   if(!leaveQuizOk()) return;
   // Mode online: ambil data terbaru dulu untuk halaman yang memakai data kelas
-  if(API.online&&['home','learn','video','tugas','monitor','board','rekap','akt'].includes(tab)&&(!REMOTE.loaded||Date.now()-REMOTE.last>10000)){
+  if(API.online&&['home','learn','dok','video','tugas','monitor','board','rekap','akt'].includes(tab)&&(!REMOTE.loaded||Date.now()-REMOTE.last>10000)){
     setNav(tab); mount(`<div class="loading">${icon('clock')}Memuat data kelas…</div>`);
     sync().then(()=>{ renderProfile(); renderTab(tab) }).catch(e=>{ if(!handleApiError(e,'Gagal memuat data')) renderTab(tab) });
     return;
@@ -1558,7 +1634,8 @@ function renderTab(tab){
   if(tab==='monitor'&&!(isDosen()||isAdmin())) tab='tugas';
   setNav(tab);
   if(tab==='video') S.video.tm=null;
-  ({home:viewHome,learn:viewLearn,board:viewBoard,rekap:viewRekap,akt:viewAkt,video:viewVideo,tugas:viewTugas,monitor:viewMonitor})[tab]();
+  if(tab==='dok') S.dok.tm=null;
+  ({home:viewHome,learn:viewLearn,board:viewBoard,rekap:viewRekap,akt:viewAkt,video:viewVideo,dok:viewDok,tugas:viewTugas,monitor:viewMonitor})[tab]();
 }
 document.addEventListener('click',e=>{
   const el=e.target.closest('button,[data-act]');
@@ -1588,6 +1665,9 @@ document.addEventListener('click',e=>{
   if(d.kEdit&&isAdmin()){ S.konten.edit=d.kEdit; rerenderKonten(); setTimeout(()=>{const f=$('#kontenForm'); f&&f.scrollIntoView({behavior:'smooth',block:'center'})},50); return }
   if(d.kDel&&isAdmin()) return kontenDelete(d.kDel);
   // Menu Video Rekaman
+  if(d.dtm){ if(!leaveQuizOk()) return; setNav('dok'); S.dok={tm:+d.dtm,idx:+(d.didx||0)}; return viewDokTm() }
+  if(d.didx!==undefined&&S.dok.tm){ S.dok.idx=+d.didx; return viewDokTm() }
+  if(d.act==='dfull'){ const f=$('#dokFrame'); if(f){ (f.requestFullscreen||f.webkitRequestFullscreen||(()=>{})).call(f) } return }
   if(d.vtm){ if(!leaveQuizOk()) return; setNav('video'); S.video={tm:+d.vtm,idx:+(d.vidx||0),play:false}; return viewVideoTm() }
   if(d.vidx!==undefined&&S.video.tm){ S.video.idx=+d.vidx; S.video.play=true; return viewVideoTm() }
   if(d.vplay!==undefined){ S.video.play=true; return mountPlayer() }
@@ -1616,6 +1696,7 @@ document.addEventListener('click',e=>{
     case 'quit': if(leaveQuizOk()) viewTm(S.view.tm||READY[0].id); return;
     case 'csv': return downloadCSV();
     case 'vback': S.video.tm=null; return viewVideo();
+    case 'dback': S.dok.tm=null; return viewDok();
     case 'k-cancel': S.konten.edit=null; return rerenderKonten();
     case 'tg-addgrp': S.tg.groups.push({nama:`Kelompok ${S.tg.groups.length+1}`,anggota:[]}); return renderTgGroups();
     case 'tg-auto': return tgAutoSplit();

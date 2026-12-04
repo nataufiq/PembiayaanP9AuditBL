@@ -95,6 +95,16 @@ Setiap baris bisa diubah (pensil) atau dihapus (tempat sampah). Perubahan langsu
 
 Cara lewat file (`data/video.js` dan `tautan:[...]` di `data/tmXX.js`) tetap bisa dipakai; isi dari file dan dari panel admin digabung.
 
+## Bahan kuliah dari Google Drive (admin)
+
+Menu **Bahan Kuliah** menampilkan slide, modul, atau dokumen per pertemuan langsung di dalam aplikasi (tersemat), tampilannya mirip menu Video Rekaman.
+
+1. Unggah file ke Google Drive. File PDF, PowerPoint, Word, Google Slides/Docs/Sheets, atau satu folder Drive bisa dipakai.
+2. Klik kanan → **Bagikan** → Akses umum: **Siapa saja yang memiliki link** (Pelihat) → **Salin link**.
+3. Di website, masuk sebagai admin → menu **Bahan Kuliah** → pilih pertemuan, isi judul, tempel link, lalu **Tambahkan**.
+
+Semua pengguna (termasuk dosen) mendapat notifikasi dan bisa membaca bahan tersebut, dengan tombol **Layar penuh** dan **Buka di Google Drive**. Bahan bisa diubah atau dihapus dari tabel di panel yang sama. Hanya link yang disimpan, jadi tidak memakan kuota database atau Vercel.
+
 ## Notifikasi dari admin
 
 Notifikasi disimpan di server, jadi muncul di perangkat mana pun mahasiswa masuk:

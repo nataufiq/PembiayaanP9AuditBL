@@ -26,9 +26,9 @@ CREATE TABLE IF NOT EXISTS aktivitas (     -- satu rekaman poin keaktifan
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ
 );
 
-CREATE TABLE IF NOT EXISTS konten (        -- video YouTube & link materi inti dari panel admin
+CREATE TABLE IF NOT EXISTS konten (        -- video YouTube, link materi inti & bahan kuliah dari panel admin
   id BIGSERIAL PRIMARY KEY,
-  jenis TEXT NOT NULL CHECK (jenis IN ('video','tautan')),
+  jenis TEXT NOT NULL CONSTRAINT konten_jenis_v2 CHECK (jenis IN ('video','tautan','dokumen')),  -- dokumen = bahan kuliah (Google Drive)
   tm INT NOT NULL, judul TEXT NOT NULL, url TEXT NOT NULL, ket TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ
 );
