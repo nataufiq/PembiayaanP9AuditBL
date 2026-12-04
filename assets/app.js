@@ -174,15 +174,15 @@ const API = {
   setToken(t){ this.token=t; store.set(KEY.token,t) }
 };
 /** Salinan data server di memori; diisi oleh sync() */
-const REMOTE = {attempts:[], progress:[], akt:[], konten:[], tugas:[], last:0, loaded:false};
+const REMOTE = {attempts:[], progress:[], akt:[], konten:[], tugas:[], kumpul:[], last:0, loaded:false};
 /** Ambil ulang data dari server (dibatasi tiap 10 detik kecuali dipaksa) */
 async function sync(force){
   if(!API.online||!API.token) return;
   if(!force&&REMOTE.loaded&&Date.now()-REMOTE.last<10000) return;
   await flushPending();
   const dsn=isDosen(), none=Promise.resolve({items:[]});   // dosen: tanpa data latihan soal
-  const [a,p,k,c,tg]=await Promise.all([dsn?none:API.call('attempts'),dsn?none:API.call('progress'),API.call('aktivitas'),API.call('konten'),API.call('tugas'),fetchNotif()]);
-  REMOTE.attempts=a.items; REMOTE.progress=p.items; REMOTE.akt=k.items; REMOTE.konten=c.items; REMOTE.tugas=tg.items; REMOTE.last=Date.now(); REMOTE.loaded=true;
+  const [a,p,k,c,tg,kp]=await Promise.all([dsn?none:API.call('attempts'),dsn?none:API.call('progress'),API.call('aktivitas'),API.call('konten'),API.call('tugas'),API.call('kumpul'),fetchNotif()]);
+  REMOTE.attempts=a.items; REMOTE.progress=p.items; REMOTE.akt=k.items; REMOTE.konten=c.items; REMOTE.tugas=tg.items; REMOTE.kumpul=kp.items; REMOTE.last=Date.now(); REMOTE.loaded=true;
 }
 /** Hasil paket yang gagal terkirim disimpan dulu, lalu dikirim ulang saat sync */
 async function flushPending(){
@@ -1009,7 +1009,7 @@ function mountPlayer(){
    • Admin   : formulir input/ubah/hapus tugas, susunan kelompok per tugas, lampiran.
    • Dosen   : menu Monitoring (juga tampil untuk admin).
    --------------------------------------------------------- */
-S.tg = {filter:'aktif', edit:null, jenis:'individu', groups:[], lampiran:[], fresh:[]};
+S.tg = {filter:'aktif', edit:null, jenis:'individu', groups:[], lampiran:[], fresh:[], kpOpen:null};
 const TZ='Asia/Jakarta';
 /** "Rabu, 10 Desember 2026 · 23.59 WIB" */
 function fmtWIB(ts){
@@ -1048,7 +1048,7 @@ function tugasCard(t,i){
   const st=tgStatus(t.deadline), g=t.jenis==='kelompok'&&!isAdmin()?myGroup(t):null;
   return `<article class="tg-card st-${st}" style="animation-delay:${i*50}ms">
     <div class="tg-top">
-      <div class="tg-tags"><span class="tg-badge ${t.jenis}">${t.jenis==='kelompok'?icon('users')+'Kelompok':icon('task')+'Individu'}</span>${t.tm?`<span class="tm-no">TM ${t.tm}</span>`:''}<span class="tg-st">${TG_STATUS[st]}</span></div>
+      <div class="tg-tags"><span class="tg-badge ${t.jenis}">${t.jenis==='kelompok'?icon('users')+'Kelompok':icon('task')+'Individu'}</span>${t.tm?`<span class="tm-no">TM ${t.tm}</span>`:''}${t.kumpul?`<span class="tg-badge kumpul">${icon('upload')}Dikumpulkan di sini</span>`:''}<span class="tg-st">${TG_STATUS[st]}</span></div>
       ${isAdmin()?`<div class="row-act"><button class="icon-btn" data-tg-edit="${t.id}" aria-label="Ubah tugas ${esc(t.judul)}">${icon('pencil')}</button><button class="icon-btn danger" data-tg-del="${t.id}" aria-label="Hapus tugas ${esc(t.judul)}">${icon('trash')}</button></div>`:''}
     </div>
     <h3>${esc(t.judul)}</h3>
@@ -1059,6 +1059,7 @@ function tugasCard(t,i){
     ${t.jenis==='kelompok'?(isAdmin()?`<details class="tg-more"><summary>${t.kelompok.length} kelompok · ${ungrouped(t).length?ungrouped(t).length+' mahasiswa belum berkelompok':'semua mahasiswa sudah berkelompok'}</summary>${groupsHTML(t)}</details>`
       :`<div class="tg-mine ${g?'':'none'}">${g?`<b>Kelompokmu: ${esc(g.nama)}</b><span>${g.anggota.map(n=>esc(aktName(n))).join(', ')}</span>`:'<b>Kamu belum tercantum di kelompok mana pun.</b><span>Hubungi admin kelas.</span>'}</div>
        <details class="tg-more"><summary>Lihat semua kelompok (${t.kelompok.length})</summary>${groupsHTML(t,true)}</details>`):''}
+    ${t.kumpul?kumpulBox(t):''}
   </article>`;
 }
 function viewTugas(){
@@ -1070,7 +1071,7 @@ function viewTugas(){
   mount(`<header class="page-head"><div>
     <p class="eyebrow">Tugas · Kelas ${esc(KELAS)}${isAdmin()?' · Admin':''}</p>
     <h1>Tugas individu & kelompok</h1>
-    <p class="lead">Daftar tugas beserta deadline (WIB), lampiran, dan susunan kelompok. Pengumpulan mengikuti petunjuk dari dosen.</p>
+    <p class="lead">Daftar tugas beserta deadline (WIB), lampiran, dan susunan kelompok. Tugas bertanda <b>Dikumpulkan di sini</b> dikumpulkan lewat link Google Drive.</p>
   </div></header>
   ${!API.online?`<div class="akt-status info">${icon('info')}<div><b>Daftar tugas tersedia di versi online.</b><p>Buka website lewat alamat Vercel untuk melihat tugas.</p></div></div>`:''}
   ${isAdmin()?tugasFormHTML():''}
@@ -1106,6 +1107,7 @@ function tugasFormHTML(){
       <div class="field"><label for="tgDate">Tanggal deadline</label><input id="tgDate" type="date" value="${dl.date}"></div>
       <div class="field"><label for="tgTime">Jam deadline (WIB)</label><input id="tgTime" type="time" value="${dl.time}"></div>
       <div class="field tg-wide"><label for="tgDesk">Deskripsi / instruksi <span class="opt-lbl">(opsional)</span></label><textarea id="tgDesk" rows="3" maxlength="2000" placeholder="Jelaskan apa yang harus dikerjakan">${ed?esc(ed.deskripsi):''}</textarea></div>
+      <label class="tg-check tg-wide"><input type="checkbox" id="tgKumpul" ${!ed||ed.kumpul?'checked':''}><span><b>Terima pengumpulan di website</b><small>Mahasiswa mengirim link Google Drive. PDF bisa langsung dilihat dosen; format lain dibuka di Google Drive.</small></span></label>
       <div class="field tg-wide"><label for="tgLink">Link petunjuk / pengumpulan <span class="opt-lbl">(opsional)</span></label><input id="tgLink" type="url" maxlength="600" value="${ed?esc(ed.link):''}" placeholder="https://…"></div>
     </div>
     <div class="tg-lamp-edit">
@@ -1204,7 +1206,7 @@ async function tugasSubmit(form){
     const empty=S.tg.groups.find(g=>!g.anggota.length); if(empty) return err(`${empty.nama} belum memiliki anggota.`);
   }
   const body={jenis:S.tg.jenis,tm:$('#tgTm').value?+$('#tgTm').value:null,judul,deskripsi:$('#tgDesk').value.trim(),link:$('#tgLink').value.trim(),
-    deadline:`${date}T${time}:00+07:00`,kelompok:S.tg.jenis==='kelompok'?S.tg.groups.map((g,i)=>({nama:g.nama.trim()||`Kelompok ${i+1}`,anggota:g.anggota})):[],lampiran:S.tg.lampiran.map(({nama,url,jenis,ukuran})=>({nama,url,jenis,ukuran}))};
+    deadline:`${date}T${time}:00+07:00`,kelompok:S.tg.jenis==='kelompok'?S.tg.groups.map((g,i)=>({nama:g.nama.trim()||`Kelompok ${i+1}`,anggota:g.anggota})):[],lampiran:S.tg.lampiran.map(({nama,url,jenis,ukuran})=>({nama,url,jenis,ukuran})),kumpul:$('#tgKumpul').checked};
   const btn=form.querySelector('button[type=submit]'); btn.disabled=true; btn.classList.add('is-busy');
   try{
     if(S.tg.edit){ const r=await API.call('tugas',{method:'PUT',body:{id:S.tg.edit,...body}}); const i=REMOTE.tugas.findIndex(x=>x.id===r.item.id); if(i>=0) REMOTE.tugas[i]=r.item; toast('Tugas diperbarui.') }
@@ -1220,6 +1222,97 @@ async function tugasDelete(id){
   catch(e){ handleApiError(e) }
 }
 document.addEventListener('submit',e=>{ if(e.target.id==='tugasForm'){ e.preventDefault(); tugasSubmit(e.target); } });
+/* ----- Pengumpulan lewat link Google Drive ----- */
+/** Anggota yang berbagi satu pengumpulan dengan pengguna ini (null = tidak ditugaskan) */
+function myTeam(t){
+  if(isDosen()) return null;
+  if(t.jenis!=='kelompok') return [userKey()];
+  const g=t.kelompok.find(g=>g.anggota.includes(userKey())); return g?g.anggota:null;
+}
+const subsOf = id => REMOTE.kumpul.filter(k=>k.tugas===String(id));
+function mySub(t){ const team=myTeam(t); return team?subsOf(t.id).find(k=>team.includes(k.nim)):null; }
+/** Daftar sasaran pengumpulan: mahasiswa (individu) atau kelompok, beserta kirimannya */
+function kumpulTargets(t){
+  const subs=subsOf(t.id);
+  return t.jenis==='kelompok'
+    ? t.kelompok.map(g=>({label:g.nama,sub:subs.find(k=>g.anggota.includes(k.nim)),info:g.anggota.map(aktName).join(', ')}))
+    : ROSTER.slice().sort((a,b)=>a.nama.localeCompare(b.nama,'id')).map(m=>({label:m.nama,sub:subs.find(k=>k.nim===m.nim),info:m.nim}));
+}
+function kumpulRekap(t){ const ts=kumpulTargets(t); return {total:ts.length,sudah:ts.filter(x=>x.sub).length,telat:ts.filter(x=>x.sub&&x.sub.t>t.deadline).length}; }
+const fmtWaktu = ts => new Date(ts).toLocaleString('id-ID',{timeZone:TZ,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}).replace(/\./g,':')+' WIB';
+function subActions(k,judul){
+  return k.jenis==='pdf'&&k.preview
+    ? `<button class="btn btn-ghost btn-sm" data-pdf="" data-src="${esc(k.preview)}" data-href="${esc(k.link)}" data-title="${esc(judul)}">${icon('book')}Lihat PDF</button>`
+    : `<a class="btn btn-ghost btn-sm" href="${esc(safeUrl(k.link)||'#')}" target="_blank" rel="noopener noreferrer">${icon('arrow')}Buka di Google Drive</a>`;
+}
+function kumpulBox(t){
+  const team=myTeam(t);
+  if(!team) return isDosen()?'':`<div class="kp-box muted">Pengumpulan tugas ini untuk anggota kelompok.</div>`;
+  const k=mySub(t), open=S.tg.kpOpen===t.id, late=Date.now()>t.deadline;
+  if(k&&!open) return `<div class="kp-box done ${k.t>t.deadline?'late':''}">
+      <div class="kp-head">${icon('check')}<div><b>Sudah dikumpulkan${k.t>t.deadline?' · terlambat':''}</b><small>${k.jenis==='pdf'?'PDF':'Selain PDF'} · ${esc(fmtWaktu(k.t))}${t.jenis==='kelompok'?' · oleh '+esc(k.nama):''}</small>${k.catatan?`<small>Catatan: ${esc(k.catatan)}</small>`:''}</div></div>
+      <div class="kp-acts">${subActions(k,t.judul)}<button class="btn btn-ghost btn-sm" data-kp-open="${t.id}">${icon('pencil')}Ganti / timpa</button><button class="btn btn-ghost btn-sm danger" data-kp-del="${t.id}">${icon('trash')}Batalkan</button></div>
+    </div>`;
+  if(!open) return `<div class="kp-box"><div class="kp-head">${icon('upload')}<div><b>Belum dikumpulkan</b><small>${late?'Deadline sudah lewat; pengumpulan tetap bisa dikirim dan ditandai terlambat.':'Kumpulkan lewat link Google Drive.'}</small></div></div>
+      <div class="kp-acts"><button class="btn btn-primary btn-sm" data-kp-open="${t.id}">${icon('upload')}Kumpulkan tugas</button></div></div>`;
+  const jenis=k?k.jenis:'pdf';
+  return `<form class="kp-box kp-form" data-kp-form="${t.id}" autocomplete="off">
+    <b>${k?'Ganti pengumpulan':'Kumpulkan tugas'}${t.jenis==='kelompok'?' (mewakili kelompok)':''}</b>
+    <div class="seg" role="radiogroup" aria-label="Jenis dokumen">
+      <label><input type="radio" name="kpJenis" value="pdf" ${jenis==='pdf'?'checked':''}> PDF</label>
+      <label><input type="radio" name="kpJenis" value="lain" ${jenis==='lain'?'checked':''}> Selain PDF (Word, Excel, ZIP, dll.)</label>
+    </div>
+    <ol class="kp-steps"><li>Unggah file ke Google Drive milikmu.</li><li>Klik kanan file → <b>Bagikan</b> → Akses umum: <b>Siapa saja yang memiliki link</b> (Pelihat).</li><li>Klik <b>Salin link</b>, lalu tempel di bawah.</li></ol>
+    <input class="tg-in" name="kpLink" type="url" maxlength="600" required placeholder="https://drive.google.com/file/d/…" value="${k?esc(k.link):''}" aria-label="Link Google Drive">
+    <input class="tg-in" name="kpCatatan" maxlength="500" placeholder="Catatan untuk dosen (opsional)" value="${k?esc(k.catatan):''}" aria-label="Catatan">
+    <p class="kp-hint">Mau memperbarui isi file? Kamu bisa mengganti file di Drive dengan link yang sama, atau kirim link baru di sini untuk menimpa pengumpulan.</p>
+    <p class="field-err" role="alert"></p>
+    <div class="kp-acts"><button type="button" class="btn btn-ghost btn-sm" data-kp-close="1">Batal</button><button class="btn btn-primary btn-sm" type="submit">${icon('check')}${k?'Simpan & timpa':'Kirim'}</button></div>
+  </form>`;
+}
+async function kumpulSubmit(form){
+  const id=form.dataset.kpForm, err=form.querySelector('.field-err'), btn=form.querySelector('[type=submit]');
+  const body={tugas:id,jenis:form.kpJenis.value,link:form.kpLink.value.trim(),catatan:form.kpCatatan.value.trim()};
+  if(!/^https:\/\/(drive|docs)\.google\.com\//i.test(body.link)){ err.textContent='Tempel link Google Drive (diawali https://drive.google.com/ atau https://docs.google.com/).'; return }
+  btn.disabled=true; btn.classList.add('is-busy');
+  try{
+    const r=await API.call('kumpul',{method:'POST',body});
+    const t=REMOTE.tugas.find(x=>x.id===id), team=t?myTeam(t)||[]:[];
+    REMOTE.kumpul=REMOTE.kumpul.filter(k=>!(k.tugas===id&&(team.includes(k.nim)||k.nim===r.item.nim))); REMOTE.kumpul.unshift(r.item);
+    S.tg.kpOpen=null; toast(r.item.telat?'Pengumpulan tersimpan (terlambat).':'Pengumpulan tersimpan.'); viewTugas();
+  }catch(e){ if(!handleApiError(e)) err.textContent=e.message; btn.disabled=false; btn.classList.remove('is-busy') }
+}
+async function kumpulDelete(id){
+  const t=REMOTE.tugas.find(x=>x.id===id); if(!t) return;
+  if(!confirm(`Batalkan pengumpulan "${t.judul}"? File di Google Drive tidak ikut terhapus.`)) return;
+  try{ await API.call('kumpul?tugas='+encodeURIComponent(id),{method:'DELETE'}); const team=myTeam(t)||[]; REMOTE.kumpul=REMOTE.kumpul.filter(k=>!(k.tugas===id&&team.includes(k.nim))); toast('Pengumpulan dibatalkan.'); viewTugas() }
+  catch(e){ handleApiError(e) }
+}
+document.addEventListener('submit',e=>{ const f=e.target.closest('[data-kp-form]'); if(f){ e.preventDefault(); kumpulSubmit(f) } });
+/** Tabel pengumpulan per tugas (Monitoring) */
+function kumpulTable(t){
+  const ts=kumpulTargets(t), r=kumpulRekap(t);
+  return `<div class="kp-mon"><p class="tg-sub">${icon('upload')}Pengumpulan · ${r.sudah} dari ${r.total} ${t.jenis==='kelompok'?'kelompok':'mahasiswa'}${r.telat?` · ${r.telat} terlambat`:''}</p>
+    <div class="kp-rows">${ts.map(x=>`<div class="kp-row ${x.sub?(x.sub.t>t.deadline?'late':'done'):'none'}">
+      <div class="kp-who"><b>${esc(x.label)}</b><small>${esc(x.info)}</small></div>
+      <div class="kp-stat">${x.sub?`<b>${x.sub.t>t.deadline?'Terlambat':'Sudah'}</b><small>${x.sub.jenis==='pdf'?'PDF':'Selain PDF'} · ${esc(fmtWaktu(x.sub.t))}${t.jenis==='kelompok'?' · '+esc(x.sub.nama):''}</small>${x.sub.catatan?`<small>“${esc(x.sub.catatan)}”</small>`:''}`:'<b>Belum</b>'}</div>
+      <div class="kp-act">${x.sub?subActions(x.sub,`${t.judul} · ${x.label}`):''}</div>
+    </div>`).join('')}</div></div>`;
+}
+/** Pratinjau PDF Google Drive dalam dialog */
+function openPdf(ds){
+  let dlg=$('#pdfDlg');
+  if(!dlg){ dlg=document.createElement('dialog'); dlg.id='pdfDlg'; dlg.className='pdf-dlg'; document.body.appendChild(dlg);
+    dlg.addEventListener('click',e=>{ if(e.target===dlg||e.target.closest('[data-pdf-close]')){ dlg.close() } });
+    dlg.addEventListener('close',()=>{ const f=dlg.querySelector('iframe'); if(f) f.src='about:blank' }); }
+  dlg.innerHTML=`<div class="pdf-box"><div class="pdf-head"><b>${esc(ds.title||'Pratinjau PDF')}</b>
+    <a class="btn btn-ghost btn-sm" href="${esc(safeUrl(ds.href)||'#')}" target="_blank" rel="noopener noreferrer">${icon('arrow')}Buka di Google Drive</a>
+    <button class="icon-btn" data-pdf-close="1" aria-label="Tutup">${icon('x')}</button></div>
+    <iframe src="${esc(ds.src)}" title="${esc(ds.title||'PDF')}" allow="autoplay" referrerpolicy="no-referrer"></iframe>
+    <p class="pdf-note">Kalau pratinjau tidak muncul, file belum dibagikan "Siapa saja yang memiliki link". Pakai tombol Buka di Google Drive.</p></div>`;
+  dlg.showModal();
+}
+
 /* ----- Monitoring (dosen & admin) ----- */
 function viewMonitor(){
   setCrumb('<b>Monitoring Tugas</b>');
@@ -1238,19 +1331,21 @@ function viewMonitor(){
     <div class="kpi" style="animation-delay:180ms"><span class="kpi-ico">${icon('check')}</span><div><b>${by('lewat').length}</b><span>Lewat deadline</span></div></div>
   </section>
   ${order.length?`<div class="table-wrap"><table class="mn-table">
-    <thead><tr><th>Tugas</th><th>Jenis</th><th>Deadline (WIB)</th><th>Status</th><th>Kelompok</th></tr></thead>
+    <thead><tr><th>Tugas</th><th>Jenis</th><th>Deadline (WIB)</th><th>Status</th><th>Kelompok</th><th>Pengumpulan</th></tr></thead>
     <tbody>${order.map(t=>{const st=tgStatus(t.deadline), un=t.jenis==='kelompok'?ungrouped(t):[];return `
       <tr class="st-${st}"><td><button class="akt-who" data-mn-row="${t.id}" aria-expanded="false"><span><b>${esc(t.judul)}</b><small>${t.tm?'Pertemuan '+t.tm:'Tanpa pertemuan'}${t.lampiran.length?' · '+t.lampiran.length+' lampiran':''}</small></span>${icon('arrow','akt-caret')}</button></td>
         <td><span class="tg-badge ${t.jenis}">${t.jenis==='kelompok'?'Kelompok':'Individu'}</span></td>
         <td class="mn-dl">${esc(fmtWIB(t.deadline))}</td>
         <td><span class="mn-st ${st}">${TG_STATUS[st]}</span><small class="tg-cd" data-cd="${t.deadline}">${countdown(t.deadline)}</small></td>
-        <td>${t.jenis==='kelompok'?`${t.kelompok.length} kelompok${un.length?`<small class="mn-warn">${un.length} belum berkelompok</small>`:''}`:'<span class="muted">–</span>'}</td></tr>
-      <tr class="akt-detail" data-mn-detail="${t.id}" hidden><td colspan="5">
+        <td>${t.jenis==='kelompok'?`${t.kelompok.length} kelompok${un.length?`<small class="mn-warn">${un.length} belum berkelompok</small>`:''}`:'<span class="muted">–</span>'}</td>
+        <td>${t.kumpul?(()=>{const k=kumpulRekap(t);return `<b>${k.sudah}/${k.total}</b>${k.telat?`<small class="mn-warn">${k.telat} terlambat</small>`:''}`})():'<span class="muted">Tidak lewat website</span>'}</td></tr>
+      <tr class="akt-detail" data-mn-detail="${t.id}" hidden><td colspan="6">
         ${t.deskripsi?`<p class="tg-desc">${esc(t.deskripsi)}</p>`:''}
         ${t.link?`<p><a href="${esc(safeUrl(t.link)||'#')}" target="_blank" rel="noopener noreferrer">${icon('arrow')} Link petunjuk / pengumpulan</a></p>`:''}
         ${lampiranHTML(t.lampiran)}
         ${t.jenis==='kelompok'?groupsHTML(t)+(un.length?`<p class="tg-free">Belum berkelompok: ${un.map(m=>esc(m.nama)).join(', ')}</p>`:''):''}
-        ${!t.deskripsi&&!t.link&&!t.lampiran.length&&t.jenis!=='kelompok'?'<p class="muted">Tidak ada rincian tambahan.</p>':''}
+        ${t.kumpul?kumpulTable(t):''}
+        ${!t.deskripsi&&!t.link&&!t.lampiran.length&&t.jenis!=='kelompok'&&!t.kumpul?'<p class="muted">Tidak ada rincian tambahan.</p>':''}
       </td></tr>`}).join('')}</tbody></table></div>`
   :`<div class="empty">${icon('task')}<p>Belum ada tugas.</p></div>`}`);
 }
@@ -1475,6 +1570,11 @@ document.addEventListener('click',e=>{
   if(d.go==='landing') return showLanding();
   if(el.closest('#gate,#landing,#pinDlg')) return;
   if(d.role) return switchRole(d.role);
+  // Pengumpulan tugas
+  if(d.kpOpen){ S.tg.kpOpen=d.kpOpen; return viewTugas() }
+  if(d.kpClose){ S.tg.kpOpen=null; return viewTugas() }
+  if(d.kpDel) return kumpulDelete(d.kpDel);
+  if(d.pdf!==undefined) return openPdf(el.dataset);
   // Menu Tugas
   if(d.tgFilter){ S.tg.filter=d.tgFilter; return viewTugas() }
   if(d.tgJenis&&isAdmin()){ S.tg.jenis=d.tgJenis; $$('[data-tg-jenis]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tgJenis===S.tg.jenis)); return renderTgGroups() }

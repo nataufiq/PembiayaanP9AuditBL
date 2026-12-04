@@ -69,6 +69,13 @@ export function ensureSchema(){
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ)`;
     // Lampiran tugas: [{nama, url, jenis:"file"|"link", ukuran}]
     await sql`ALTER TABLE tugas ADD COLUMN IF NOT EXISTS lampiran JSONB NOT NULL DEFAULT '[]'::jsonb`;
+    // Pengumpulan tugas lewat link Google Drive (aktif bila tugas.kumpul = true)
+    await sql`ALTER TABLE tugas ADD COLUMN IF NOT EXISTS kumpul BOOLEAN NOT NULL DEFAULT false`;
+    await sql`CREATE TABLE IF NOT EXISTS pengumpulan (
+      tugas_id BIGINT NOT NULL REFERENCES tugas(id) ON DELETE CASCADE, nim TEXT NOT NULL,
+      jenis TEXT NOT NULL CHECK (jenis IN ('pdf','lain')), link TEXT NOT NULL, catatan TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (tugas_id, nim))`;
   })().catch(e => { _ready = null; throw e; });
   return _ready;
 }

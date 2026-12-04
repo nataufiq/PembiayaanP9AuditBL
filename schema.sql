@@ -42,14 +42,24 @@ CREATE TABLE IF NOT EXISTS notif_read (    -- penanda notifikasi terakhir yang d
   nim TEXT PRIMARY KEY, last_id BIGINT NOT NULL DEFAULT 0
 );
 
-CREATE TABLE IF NOT EXISTS tugas (         -- tugas individu & kelompok (tanpa pengumpulan)
+CREATE TABLE IF NOT EXISTS tugas (         -- tugas individu & kelompok
   id BIGSERIAL PRIMARY KEY,
   jenis TEXT NOT NULL CHECK (jenis IN ('individu','kelompok')),
   tm INT, judul TEXT NOT NULL, deskripsi TEXT NOT NULL DEFAULT '', link TEXT NOT NULL DEFAULT '',
   deadline TIMESTAMPTZ NOT NULL,                     -- disimpan dalam UTC, ditampilkan dalam WIB
   kelompok JSONB NOT NULL DEFAULT '[]'::jsonb,       -- [{"nama":"Kelompok 1","anggota":["NIM",...]}]
   lampiran JSONB NOT NULL DEFAULT '[]'::jsonb,       -- [{"nama","url","jenis":"file"|"link","ukuran"}]
+  kumpul BOOLEAN NOT NULL DEFAULT false,             -- true = mahasiswa mengumpulkan link Google Drive
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS pengumpulan (   -- link Google Drive per mahasiswa (tugas kelompok: satu baris per kelompok)
+  tugas_id BIGINT NOT NULL REFERENCES tugas(id) ON DELETE CASCADE,
+  nim TEXT NOT NULL,                                 -- pengirim terakhir
+  jenis TEXT NOT NULL CHECK (jenis IN ('pdf','lain')),
+  link TEXT NOT NULL, catatan TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (tugas_id, nim)
 );
 
 -- Contoh kueri berguna di SQL Editor Neon:

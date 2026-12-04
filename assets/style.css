@@ -798,3 +798,43 @@ tr.me{background:var(--accent-soft) !important}
 @media (max-width:960px){.bottomnav{overflow-x:auto;scrollbar-width:none}.bottomnav::-webkit-scrollbar{display:none}.bottomnav .nav-btn{flex:1 0 64px;min-width:64px}}
 .tugas-form .panel-head h3{display:flex;align-items:center;gap:8px}
 .tugas-form .panel-head h3 svg{width:20px;height:20px;color:var(--accent)}
+
+/* =========================================================
+   23. PENGUMPULAN TUGAS (link Google Drive) & PRATINJAU PDF
+   ========================================================= */
+.tg-badge.kumpul{background:color-mix(in oklab,#16a34a 13%,var(--surface));color:#15803d}
+.tg-check{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;background:var(--surface-2)}
+.tg-check input{width:18px;height:18px;margin-top:2px;accent-color:var(--accent);flex:none}
+.tg-check span{display:flex;flex-direction:column;gap:2px}
+.tg-check small{color:var(--ink-3);font-size:12px}
+.kp-box{border:1px dashed var(--line-2);border-radius:14px;padding:12px;display:grid;gap:10px;font-size:13px}
+.kp-box.done{border-style:solid;border-color:color-mix(in oklab,#16a34a 45%,var(--line));background:color-mix(in oklab,#16a34a 7%,var(--surface))}
+.kp-box.late{border-color:color-mix(in oklab,#e08a00 55%,var(--line));background:color-mix(in oklab,#e08a00 8%,var(--surface))}
+.kp-head{display:flex;gap:10px;align-items:flex-start}
+.kp-head svg{width:20px;height:20px;flex:none;color:var(--accent)}
+.kp-box.done .kp-head svg{color:#16a34a}.kp-box.late .kp-head svg{color:#e08a00}
+.kp-head div{display:flex;flex-direction:column;gap:2px}
+.kp-head small{color:var(--ink-3)}
+.kp-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.btn.danger{color:var(--danger,#d33)}
+.kp-form .seg{display:flex;flex-wrap:wrap;gap:6px}
+.kp-form .seg label{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line-2);border-radius:999px;cursor:pointer;font-weight:600}
+.kp-form .seg label:has(input:checked){border-color:var(--accent);background:color-mix(in oklab,var(--accent) 12%,var(--surface));color:var(--accent)}
+.kp-form .seg input{accent-color:var(--accent)}
+.kp-steps{margin:0;padding-left:18px;color:var(--ink-2);display:grid;gap:2px}
+.kp-hint{margin:0;color:var(--ink-3);font-size:12px}
+.kp-mon{margin-top:14px}
+.kp-rows{display:grid;gap:6px}
+.kp-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--line-2);border-radius:10px;background:var(--surface)}
+.kp-row.done{border-left-color:#16a34a}.kp-row.late{border-left-color:#e08a00}
+.kp-row small{display:block;color:var(--ink-3);font-size:12px}
+.kp-row.none .kp-stat b{color:var(--ink-3)}
+.kp-row.late .kp-stat b{color:#e08a00}.kp-row.done .kp-stat b{color:#15803d}
+.pdf-dlg{border:0;padding:0;border-radius:18px;width:min(1000px,96vw);height:min(92vh,1100px);background:var(--surface);color:var(--ink);box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
+.pdf-dlg::backdrop{background:rgba(5,10,25,.6);backdrop-filter:blur(3px)}
+.pdf-box{display:flex;flex-direction:column;height:100%}
+.pdf-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.pdf-head b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdf-box iframe{flex:1;border:0;width:100%;background:#525659}
+.pdf-note{margin:0;padding:8px 14px;font-size:12px;color:var(--ink-3);border-top:1px solid var(--line)}
+@media (max-width:640px){.kp-row{grid-template-columns:1fr}.kp-act{justify-self:start}}

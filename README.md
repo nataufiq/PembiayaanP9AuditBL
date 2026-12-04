@@ -24,7 +24,7 @@ data/video.js           link video rekaman YouTube per pertemuan
 materi/                 file materi inti per pertemuan (opsional)
 data/tm01.js            Pertemuan 1: materi + bank soal
 data/_template_tmXX.js  cetakan untuk pertemuan baru
-api/                    fungsi server Vercel (login, nilai, progres, aktivitas, peran, tugas, unggah lampiran)
+api/                    fungsi server Vercel (login, nilai, progres, aktivitas, peran, tugas, pengumpulan, unggah lampiran)
 api/_lib.js             koneksi database, token login, pembuatan tabel otomatis
 package.json            daftar paket server (@neondatabase/serverless, @vercel/blob)
 vercel.json             pengaturan Vercel
@@ -131,7 +131,7 @@ Menu **Aktivitas**:
 
 ## Tugas & Monitoring
 
-Menu **Tugas** berisi tugas individu dan tugas kelompok. Website tidak menerima pengumpulan file; mahasiswa mengumpulkan sesuai petunjuk (misalnya lewat link yang dicantumkan admin).
+Menu **Tugas** berisi tugas individu dan tugas kelompok. Bila admin mencentang **Terima pengumpulan di website**, mahasiswa mengumpulkan tugas lewat link Google Drive (lihat bagian Pengumpulan di bawah).
 
 **Admin** (Nur Achmad Taufiq) mengisi formulir di menu Tugas:
 - Jenis (individu/kelompok), judul, pertemuan (opsional), deskripsi, link petunjuk/pengumpulan (opsional).
@@ -143,6 +143,15 @@ Menu **Tugas** berisi tugas individu dan tugas kelompok. Website tidak menerima 
 Setiap tugas baru dan setiap perubahan deadline mengirim notifikasi ke semua pengguna. Mahasiswa melihat hitung mundur deadline dan kelompoknya sendiri ("Kelompokmu").
 
 Menu **Monitoring** muncul untuk akun dosen (dan admin): ringkasan jumlah tugas, yang berjalan, yang deadline-nya ≤ 48 jam, dan yang sudah lewat, beserta rincian kelompok dan lampiran per tugas. Dosen tidak melihat menu Tugas versi mahasiswa dan tidak bisa mengubah tugas.
+
+### Pengumpulan tugas (link Google Drive)
+
+- File tidak disimpan di website; mahasiswa mengunggah file ke Google Drive miliknya, mengatur **Bagikan → Siapa saja yang memiliki link (Pelihat)**, lalu menempel link-nya di kartu tugas.
+- Mahasiswa memilih jenis dokumen: **PDF** (harus link file, bukan folder) atau **Selain PDF** (Word, Excel, ZIP, folder Drive, Google Docs, dll.).
+- Pengumpulan bisa **diganti/ditimpa** kapan saja, atau dibatalkan. Untuk tugas kelompok satu kelompok punya satu pengumpulan; anggota mana pun bisa mengirim atau menimpa, dan anggota lain mendapat notifikasi.
+- Kiriman sesudah deadline tetap diterima tetapi ditandai **terlambat** (berdasarkan waktu kiriman terakhir).
+- Di **Monitoring**, dosen melihat siapa yang sudah/belum mengumpulkan. PDF dibuka langsung di website (pratinjau Google Drive); format lain membuka Google Drive untuk diunduh.
+- Mahasiswa hanya melihat pengumpulannya sendiri (atau kelompoknya).
 
 ### Memasang penyimpanan lampiran (Vercel Blob, sekali saja)
 

@@ -1,4 +1,4 @@
-/* /api/tugas — tugas individu & kelompok (tanpa pengumpulan)
+/* /api/tugas — tugas individu & kelompok (kumpul=true → mahasiswa mengumpulkan link Google Drive lewat /api/kumpul)
    GET    → semua pengguna yang masuk
    POST   { jenis, tm, judul, deskripsi, link, deadline, kelompok } → admin
    PUT    { id, ...sama }                                          → admin
@@ -9,7 +9,7 @@ import { route, db, config, need, HttpError, notify, unnotify, isBlobUrl, delBlo
 
 const fmtWIB = d => new Date(d).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).replace(/\./g, ':') + ' WIB';
 const toClient = r => ({ id: String(r.id), jenis: r.jenis, tm: r.tm, judul: r.judul, deskripsi: r.deskripsi || '', link: r.link || '',
-  deadline: new Date(r.deadline).getTime(), kelompok: js(r.kelompok), lampiran: js(r.lampiran), t: new Date(r.created_at).getTime() });
+  deadline: new Date(r.deadline).getTime(), kelompok: js(r.kelompok), lampiran: js(r.lampiran), kumpul: !!r.kumpul, t: new Date(r.created_at).getTime() });
 function js(v){ return typeof v === 'string' ? JSON.parse(v) : (v || []); }
 function admin(user){ if (!user || !user.admin) throw new HttpError(403, 'Hanya admin yang dapat mengelola tugas.'); }
 
@@ -49,7 +49,7 @@ function clean(b){
     if (jenisL === 'file') need(isBlobUrl(url), `Lampiran "${nama}" bukan file hasil unggahan.`);
     return { nama, url: u.toString(), jenis: jenisL, ukuran: jenisL === 'file' ? Math.max(0, Number(a?.ukuran) || 0) : 0 };
   });
-  return { jenis, tm, judul, deskripsi, link, deadline: deadline.toISOString(), kelompok, lampiran };
+  return { jenis, tm, judul, deskripsi, link, deadline: deadline.toISOString(), kelompok, lampiran, kumpul: !!b.kumpul };
 }
 const idOf = v => { const id = Number(v); need(Number.isInteger(id) && id > 0, 'ID tugas tidak valid.'); return id; };
 
@@ -57,10 +57,10 @@ export default route({
   GET: async () => ({ items: (await db()`SELECT * FROM tugas ORDER BY deadline ASC`).map(toClient) }),
   POST: async ({ body, user }) => {
     admin(user); const k = clean(body);
-    const [r] = await db()`INSERT INTO tugas (jenis, tm, judul, deskripsi, link, deadline, kelompok, lampiran)
-      VALUES (${k.jenis}, ${k.tm}, ${k.judul}, ${k.deskripsi}, ${k.link}, ${k.deadline}, ${JSON.stringify(k.kelompok)}::jsonb, ${JSON.stringify(k.lampiran)}::jsonb) RETURNING *`;
+    const [r] = await db()`INSERT INTO tugas (jenis, tm, judul, deskripsi, link, deadline, kelompok, lampiran, kumpul)
+      VALUES (${k.jenis}, ${k.tm}, ${k.judul}, ${k.deskripsi}, ${k.link}, ${k.deadline}, ${JSON.stringify(k.kelompok)}::jsonb, ${JSON.stringify(k.lampiran)}::jsonb, ${k.kumpul}) RETURNING *`;
     await notify({ tipe: 'tugas', link: 'tugas', ref: `tugas:${r.id}`,
-      teks: `Tugas ${k.jenis} baru: ${k.judul}. Deadline ${fmtWIB(k.deadline)}.` });
+      teks: `Tugas ${k.jenis} baru: ${k.judul}. Deadline ${fmtWIB(k.deadline)}.${k.kumpul ? ' Kumpulkan lewat menu Tugas.' : ''}` });
     return { item: toClient(r) };
   },
   PUT: async ({ body, user }) => {
@@ -68,7 +68,7 @@ export default route({
     const [old] = await db()`SELECT deadline, lampiran FROM tugas WHERE id = ${id}`;
     if (!old) throw new HttpError(404, 'Tugas tidak ditemukan.');
     const [r] = await db()`UPDATE tugas SET jenis = ${k.jenis}, tm = ${k.tm}, judul = ${k.judul}, deskripsi = ${k.deskripsi}, link = ${k.link},
-      deadline = ${k.deadline}, kelompok = ${JSON.stringify(k.kelompok)}::jsonb, lampiran = ${JSON.stringify(k.lampiran)}::jsonb,
+      deadline = ${k.deadline}, kelompok = ${JSON.stringify(k.kelompok)}::jsonb, lampiran = ${JSON.stringify(k.lampiran)}::jsonb, kumpul = ${k.kumpul},
       updated_at = NOW() WHERE id = ${id} RETURNING *`;
     // Hapus file lampiran yang dikeluarkan dari tugas
     const keep = new Set(k.lampiran.map(a => a.url));
