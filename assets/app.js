@@ -1309,12 +1309,18 @@ async function kumpulDelete(id){
 }
 document.addEventListener('submit',e=>{ const f=e.target.closest('[data-kp-form]'); if(f){ e.preventDefault(); kumpulSubmit(f) } });
 /** Tabel pengumpulan per tugas (Monitoring) */
+/** "2 jam 15 menit", "3 hari 4 jam" */
+function durasi(ms){ const m=Math.max(1,Math.round(ms/6e4)), d=Math.floor(m/1440), h=Math.floor(m%1440/60), mi=m%60; return d?`${d} hari${h?' '+h+' jam':''}`:h?`${h} jam${mi?' '+mi+' menit':''}`:`${mi} menit` }
 function kumpulTable(t){
-  const ts=kumpulTargets(t), r=kumpulRekap(t);
-  return `<div class="kp-mon"><p class="tg-sub">${icon('upload')}Pengumpulan · ${r.sudah} dari ${r.total} ${t.jenis==='kelompok'?'kelompok':'mahasiswa'}${r.telat?` · ${r.telat} terlambat`:''}</p>
+  const ts=kumpulTargets(t), lewat=Date.now()>t.deadline;
+  const tepat=ts.filter(x=>x.sub&&x.sub.t<=t.deadline).length, telat=ts.filter(x=>x.sub&&x.sub.t>t.deadline).length, belum=ts.length-tepat-telat;
+  const badge=x=>!x.sub?(lewat?`<span class="kp-tag miss">${icon('alert')}Belum · deadline lewat</span>`:`<span class="kp-tag wait">Menunggu</span>`)
+    :x.sub.t<=t.deadline?`<span class="kp-tag ok">${icon('check')}Tepat waktu</span>`:`<span class="kp-tag late">${icon('clock')}Terlambat ${durasi(x.sub.t-t.deadline)}</span>`;
+  return `<div class="kp-mon"><div class="kp-mon-head"><p class="tg-sub">${icon('upload')}Pengumpulan · ${tepat+telat} dari ${ts.length} ${t.jenis==='kelompok'?'kelompok':'mahasiswa'}</p>
+      <div class="kp-sum"><span class="kp-tag ok">${tepat} tepat waktu</span><span class="kp-tag late">${telat} terlambat</span><span class="kp-tag ${lewat?'miss':'wait'}">${belum} belum</span></div></div>
     <div class="kp-rows">${ts.map(x=>`<div class="kp-row ${x.sub?(x.sub.t>t.deadline?'late':'done'):'none'}">
       <div class="kp-who"><b>${esc(x.label)}</b><small>${esc(x.info)}</small></div>
-      <div class="kp-stat">${x.sub?`<b>${x.sub.t>t.deadline?'Terlambat':'Sudah'}</b><small>${x.sub.jenis==='pdf'?'PDF':'Selain PDF'} · ${esc(fmtWaktu(x.sub.t))}${t.jenis==='kelompok'?' · '+esc(x.sub.nama):''}</small>${x.sub.catatan?`<small>“${esc(x.sub.catatan)}”</small>`:''}`:'<b>Belum</b>'}</div>
+      <div class="kp-stat">${badge(x)}${x.sub?`<small>${x.sub.jenis==='pdf'?'PDF':'Selain PDF'} · ${esc(fmtWaktu(x.sub.t))}${t.jenis==='kelompok'?' · '+esc(x.sub.nama):''}</small>${x.sub.catatan?`<small>“${esc(x.sub.catatan)}”</small>`:''}`:''}</div>
       <div class="kp-act">${x.sub?subActions(x.sub,`${t.judul} · ${x.label}`):''}</div>
     </div>`).join('')}</div></div>`;
 }
@@ -1357,13 +1363,13 @@ function viewMonitor(){
         <td class="mn-dl">${esc(fmtWIB(t.deadline))}</td>
         <td><span class="mn-st ${st}">${TG_STATUS[st]}</span><small class="tg-cd" data-cd="${t.deadline}">${countdown(t.deadline)}</small></td>
         <td>${t.jenis==='kelompok'?`${t.kelompok.length} kelompok${un.length?`<small class="mn-warn">${un.length} belum berkelompok</small>`:''}`:'<span class="muted">–</span>'}</td>
-        <td>${t.kumpul?(()=>{const k=kumpulRekap(t);return `<b>${k.sudah}/${k.total}</b>${k.telat?`<small class="mn-warn">${k.telat} terlambat</small>`:''}`})():'<span class="muted">Tidak lewat website</span>'}</td></tr>
+        <td>${t.kumpul?(()=>{const k=kumpulRekap(t);return `<b>${k.sudah}/${k.total}</b><small>${k.sudah-k.telat} tepat waktu${k.telat?` · <span class="mn-warn">${k.telat} terlambat</span>`:''}</small>`})():'<span class="muted">Tidak lewat website</span>'}</td></tr>
       <tr class="akt-detail" data-mn-detail="${t.id}" hidden><td colspan="6">
+        ${t.kumpul?kumpulTable(t):''}
         ${t.deskripsi?`<p class="tg-desc">${esc(t.deskripsi)}</p>`:''}
         ${t.link?`<p><a href="${esc(safeUrl(t.link)||'#')}" target="_blank" rel="noopener noreferrer">${icon('arrow')} Link petunjuk / pengumpulan</a></p>`:''}
         ${lampiranHTML(t.lampiran)}
-        ${t.jenis==='kelompok'?groupsHTML(t)+(un.length?`<p class="tg-free">Belum berkelompok: ${un.map(m=>esc(m.nama)).join(', ')}</p>`:''):''}
-        ${t.kumpul?kumpulTable(t):''}
+        ${t.jenis==='kelompok'?(t.kumpul?'':groupsHTML(t))+(un.length?`<p class="tg-free">Belum berkelompok: ${un.map(m=>esc(m.nama)).join(', ')}</p>`:''):''}
         ${!t.deskripsi&&!t.link&&!t.lampiran.length&&t.jenis!=='kelompok'&&!t.kumpul?'<p class="muted">Tidak ada rincian tambahan.</p>':''}
       </td></tr>`}).join('')}</tbody></table></div>`
   :`<div class="empty">${icon('task')}<p>Belum ada tugas.</p></div>`}`);
