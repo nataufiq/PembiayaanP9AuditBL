@@ -103,7 +103,9 @@ Menu **Bahan Kuliah** menampilkan slide, modul, atau dokumen per pertemuan langs
 2. Klik kanan → **Bagikan** → Akses umum: **Siapa saja yang memiliki link** (Pelihat) → **Salin link**.
 3. Di website, masuk sebagai admin → menu **Bahan Kuliah** → pilih pertemuan, isi judul, tempel link, lalu **Tambahkan**.
 
-Semua pengguna (termasuk dosen) mendapat notifikasi dan bisa membaca bahan tersebut, dengan tombol **Layar penuh** dan **Buka di Google Drive**. Bahan bisa diubah atau dihapus dari tabel di panel yang sama. Hanya link yang disimpan, jadi tidak memakan kuota database atau Vercel.
+Semua pengguna (termasuk dosen) mendapat notifikasi dan bisa membaca bahan tersebut, dengan tombol **Layar penuh**, **Unduh**, dan **Buka di Google Drive**.
+
+Tombol **Unduh** juga ada di lampiran tugas dan di pengumpulan mahasiswa: file Drive diunduh langsung, Google Docs/Slides/Sheets diunduh sebagai Word/PowerPoint/Excel, dan folder Drive dibuka agar bisa diunduh sebagai ZIP. Unduhan hanya berhasil bila file dibagikan "Siapa saja yang memiliki link". Bahan bisa diubah atau dihapus dari tabel di panel yang sama. Hanya link yang disimpan, jadi tidak memakan kuota database atau Vercel.
 
 ## Notifikasi dari admin
 

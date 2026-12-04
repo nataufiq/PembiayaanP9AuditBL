@@ -1039,10 +1039,25 @@ const fmtSize = b => b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Ma
 const tugasList = () => API.online?REMOTE.tugas.slice().sort((a,b)=>a.deadline-b.deadline):[];
 const myGroup = t => t.kelompok.find(g=>g.anggota.includes(userKey()));
 const ungrouped = t => ROSTER.filter(m=>!t.kelompok.some(g=>g.anggota.includes(m.nim)));
+/** Link unduhan untuk Google Drive / Vercel Blob.
+    File Drive → unduh langsung; Google Docs/Slides/Sheets → ekspor ke Word/PowerPoint/Excel;
+    folder Drive → buka folder (Drive menyediakan "Download" sebagai ZIP). null = tidak dikenali. */
+function dlLink(url){
+  let u; try{ u=new URL(url) }catch(e){ return null }
+  if(/\.blob\.vercel-storage\.com$|^test-blob\.local$/.test(u.hostname)){ u.searchParams.set('download','1'); return {href:u.toString(),label:'Unduh file'} }
+  if(!/^(drive|docs)\.google\.com$/.test(u.hostname)) return null;
+  let m=u.pathname.match(/\/(document|presentation|spreadsheets)\/d\/([\w-]{10,})/);
+  if(m){ const f={document:['docx','Word'],presentation:['pptx','PowerPoint'],spreadsheets:['xlsx','Excel']}[m[1]]; return {href:`https://docs.google.com/${m[1]}/d/${m[2]}/export?format=${f[0]}`,label:`Unduh (${f[1]})`} }
+  if(/\/folders\//.test(u.pathname)) return {href:u.toString(),label:'Unduh folder di Drive'};
+  m=u.pathname.match(/\/file\/d\/([\w-]{10,})/); const id=m?m[1]:(u.searchParams.get('id')||'');
+  if(/^[\w-]{10,}$/.test(id)) return {href:`https://drive.google.com/uc?export=download&id=${id}`,label:'Unduh file'};
+  return null;
+}
+const dlBtn = (url,cls='btn btn-ghost btn-sm') => { const d=dlLink(url); return d?`<a class="${cls}" href="${esc(d.href)}" target="_blank" rel="noopener noreferrer" download>${icon('download')}${esc(d.label)}</a>`:'' };
 function lampiranHTML(list){
   if(!list||!list.length) return '';
   return `<ul class="tg-lamp">${list.map(a=>{const href=safeUrl(a.url); if(!href) return ''; const [kind,ic]=linkKind(href);
-    return `<li><a href="${esc(href)}" target="_blank" rel="noopener noreferrer"><span class="cl-ico">${icon(a.jenis==='file'?'paperclip':ic)}</span><span class="cl-txt"><b>${esc(a.nama)}</b><small>${a.jenis==='file'?'File'+(a.ukuran?' · '+fmtSize(a.ukuran):''):esc(kind)}</small></span></a></li>`}).join('')}</ul>`;
+    return `<li><a href="${esc(href)}" target="_blank" rel="noopener noreferrer"><span class="cl-ico">${icon(a.jenis==='file'?'paperclip':ic)}</span><span class="cl-txt"><b>${esc(a.nama)}</b><small>${a.jenis==='file'?'File'+(a.ukuran?' · '+fmtSize(a.ukuran):''):esc(kind)}</small></span></a>${(()=>{const d=dlLink(href);return d?`<a class="icon-btn tg-dl" href="${esc(d.href)}" target="_blank" rel="noopener noreferrer" download title="${esc(d.label)}" aria-label="${esc(d.label)}: ${esc(a.nama)}">${icon('download')}</a>`:''})()}</li>`}).join('')}</ul>`;
 }
 function groupsHTML(t,highlight){
   return `<div class="tg-groups">${t.kelompok.map(g=>`<div class="tg-group ${highlight&&g.anggota.includes(userKey())?'mine':''}"><b>${esc(g.nama)}</b><span>${g.anggota.map(n=>esc(aktName(n))).join(', ')}</span></div>`).join('')}</div>`;
@@ -1246,7 +1261,8 @@ const fmtWaktu = ts => new Date(ts).toLocaleString('id-ID',{timeZone:TZ,day:'num
 function subActions(k,judul){
   return k.jenis==='pdf'&&k.preview
     ? `<button class="btn btn-ghost btn-sm" data-pdf="" data-src="${esc(k.preview)}" data-href="${esc(k.link)}" data-title="${esc(judul)}">${icon('book')}Lihat PDF</button>`
-    : `<a class="btn btn-ghost btn-sm" href="${esc(safeUrl(k.link)||'#')}" target="_blank" rel="noopener noreferrer">${icon('arrow')}Buka di Google Drive</a>`;
+    + dlBtn(k.link)
+    : `<a class="btn btn-ghost btn-sm" href="${esc(safeUrl(k.link)||'#')}" target="_blank" rel="noopener noreferrer">${icon('arrow')}Buka di Google Drive</a>` + dlBtn(k.link);
 }
 function kumpulBox(t){
   const team=myTeam(t);
@@ -1309,7 +1325,7 @@ function openPdf(ds){
     dlg.addEventListener('click',e=>{ if(e.target===dlg||e.target.closest('[data-pdf-close]')){ dlg.close() } });
     dlg.addEventListener('close',()=>{ const f=dlg.querySelector('iframe'); if(f) f.src='about:blank' }); }
   dlg.innerHTML=`<div class="pdf-box"><div class="pdf-head"><b>${esc(ds.title||'Pratinjau PDF')}</b>
-    <a class="btn btn-ghost btn-sm" href="${esc(safeUrl(ds.href)||'#')}" target="_blank" rel="noopener noreferrer">${icon('arrow')}Buka di Google Drive</a>
+    ${dlBtn(ds.href)}<a class="btn btn-ghost btn-sm" href="${esc(safeUrl(ds.href)||'#')}" target="_blank" rel="noopener noreferrer">${icon('arrow')}Buka di Google Drive</a>
     <button class="icon-btn" data-pdf-close="1" aria-label="Tutup">${icon('x')}</button></div>
     <iframe src="${esc(ds.src)}" title="${esc(ds.title||'PDF')}" allow="autoplay" referrerpolicy="no-referrer"></iframe>
     <p class="pdf-note">Kalau pratinjau tidak muncul, file belum dibagikan "Siapa saja yang memiliki link". Pakai tombol Buka di Google Drive.</p></div>`;
@@ -1411,6 +1427,7 @@ function viewDokTm(){
           <div class="vid-actions">
             <button class="btn btn-ghost" data-act="dfull">${icon('expand')}Layar penuh</button>
             ${t.ready?`<button class="btn btn-ghost" data-learn="${t.id}" data-li="0">${icon('book')}Ringkasan materi</button>`:''}
+            ${dlBtn(d.url,'btn btn-primary')}
             <a class="btn btn-ghost" href="${esc(safeUrl(d.url)||'#')}" target="_blank" rel="noopener noreferrer">${icon('arrow')}Buka di Google Drive</a>
           </div>
           <p class="dok-note">Tidak tampil? Bahan mungkin belum dibagikan untuk umum. Gunakan tombol Buka di Google Drive.</p>
@@ -1420,7 +1437,7 @@ function viewDokTm(){
         <p class="panel-head"><b>Daftar bahan</b><span>${docs.length} bahan</span></p>
         <ol>${docs.map((x,i)=>`<li><button class="pl-item ${i===S.dok.idx?'cur':''}" data-didx="${i}" ${i===S.dok.idx?'aria-current="true"':''}>
           <span class="pl-thumb dok-thumb">${icon('folder')}${i===S.dok.idx?`<span class="pl-now">Dibuka</span>`:''}</span>
-          <span class="pl-txt"><b>${esc(x.judul)}</b><small>${esc(x.ket||x.emb.kind)}</small></span></button></li>`).join('')}</ol>
+          <span class="pl-txt"><b>${esc(x.judul)}</b><small>${esc(x.ket||x.emb.kind)}</small></span></button>${(()=>{const dl=dlLink(x.url);return dl?`<a class="icon-btn dok-dl" href="${esc(dl.href)}" target="_blank" rel="noopener noreferrer" download title="${esc(dl.label)}" aria-label="${esc(dl.label)}: ${esc(x.judul)}">${icon('download')}</a>`:''})()}</li>`).join('')}</ol>
       </aside>
     </div>
   </section>`);
