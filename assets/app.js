@@ -25,7 +25,7 @@ const PKGS = [
 const NPKG = PKGS.length;
 const Q_TIME = 120;            // detik per soal
 const W_ACC = 90, W_SPD = 10;  // bobot akurasi & kecepatan
-const KEY = {user:'ppl.user',token:'ppl.token',pending:'ppl.pending',attempts:'ppl.attempts',notif:'ppl.notif.',learn:'ppl.learn.',role:'ppl.role',seen:'ppl.seenTm.'};
+const KEY = {user:'ppl.user',token:'ppl.token',pending:'ppl.pending',attempts:'ppl.attempts',notif:'ppl.notif.',learn:'ppl.learn.',role:'ppl.role',adminMode:'ppl.adminMode',seen:'ppl.seenTm.'};
 /* Admin: satu-satunya akun yang merekam poin aktivitas; masuk dengan kata sandi (dicek di server) */
 const ADMIN_NIM = String(window.PP_ADMIN_NIM||'');
 const ROSTER = (window.PP_MAHASISWA||[]);
@@ -213,7 +213,10 @@ const S = { user:saved, role:saved?store.get(KEY.role,'mahasiswa'):'mahasiswa', 
 const userKey = () => S.user.nim;
 /** Akun dosen: hanya melihat, tidak bisa mengerjakan latihan soal */
 const isDosen = () => !!(S.user && S.user.dosen);
-const isAdmin = () => !!(S.user && S.user.admin && S.user.nim===ADMIN_NIM && API.online);
+/** Akun admin (Nur Achmad Taufiq) — terlepas dari tampilan yang sedang dipakai */
+const hasAdmin = () => !!(S.user && S.user.admin && S.user.nim===ADMIN_NIM && API.online);
+/** Tampilan admin aktif? Admin bisa beralih ke tampilan mahasiswa biasa (mis. untuk mengumpulkan tugasnya) */
+const isAdmin = () => hasAdmin() && store.get(KEY.adminMode,'admin')!=='mahasiswa';
 
 /* ---------- H. PENILAIAN ----------
    Nilai = 90 × (benar / jumlah soal) + 10 × rata-rata poin kecepatan
@@ -343,17 +346,21 @@ function profileHTML(){
   const avg=mine.length?mine.reduce((s,a)=>s+a.raw,0)/mine.length:0, best=mine.length?Math.max(...mine.map(a=>a.score)):0, t=mine.length?tierOf(best):null;
   return `<article class="profile" aria-label="Profil mahasiswa">
     <div class="profile-top"><span class="avatar">${esc(initials(u.nama))}</span>
-      <div style="min-width:0"><p class="profile-name">${esc(u.nama)}</p><p class="profile-sub">${isAdmin()?'<span class="admin-badge">Admin</span> ':''}${esc(u.nim)}${KELAS?' · '+esc(KELAS):''}</p></div></div>
+      <div style="min-width:0"><p class="profile-name">${esc(u.nama)}</p><p class="profile-sub">${isAdmin()?'<span class="admin-badge">Admin</span> ':hasAdmin()?'<span class="admin-badge mhs-badge">Mode mahasiswa</span> ':''}${esc(u.nim)}${KELAS?' · '+esc(KELAS):''}</p></div></div>
     <div class="profile-stats">
       <div class="pstat"><b>${mine.length}</b><span>Percobaan</span></div>
       <div class="pstat"><b>${mine.length?Math.round(avg):'–'}</b><span>Rata-rata</span></div>
       <div class="pstat"><b>${mine.length?best:'–'}</b><span>Terbaik</span></div>
     </div>
     <p class="conn ${API.online?'on':''}" title="${API.online?'Data tersimpan di database dan sama di semua perangkat':'Data hanya tersimpan di browser ini'}"><i></i>${API.online?'Online · tersimpan di database':'Offline · tersimpan di browser ini'}</p>
-    <div class="role-switch" role="group" aria-label="Peran">
+    ${hasAdmin()?`<div class="role-switch admin-switch three" role="group" aria-label="Peran">
+      <button type="button" data-admin-mode="admin" aria-pressed="${isAdmin()&&S.role!=='tutor'}">Admin</button>
+      <button type="button" data-admin-mode="mahasiswa" aria-pressed="${!isAdmin()&&S.role!=='tutor'}">Mahasiswa</button>
+      <button type="button" data-role="tutor" aria-pressed="${S.role==='tutor'}">Tutor</button>
+    </div>`:`<div class="role-switch" role="group" aria-label="Peran">
       <button type="button" data-role="mahasiswa" aria-pressed="${S.role==='mahasiswa'}">Mahasiswa</button>
       <button type="button" data-role="tutor" aria-pressed="${S.role==='tutor'}">Tutor</button>
-    </div>
+    </div>`}
     <div class="profile-foot">${S.role==='tutor'?`<span class="role-badge">${icon('users')}Mode tutor</span>`:t?`<span class="chip tier-chip tier-${t.key}">${esc(tierLabel(t))}</span>`:`<span class="chip">Belum ada nilai</span>`}
       <button class="link-btn" data-act="logout">Keluar</button></div>
   </article>`;
@@ -380,6 +387,21 @@ function switchRole(role){
   }
   if(API.online) API.call('role',{method:'POST',body:{role:'mahasiswa'}}).then(r=>API.setToken(r.token)).catch(e=>handleApiError(e));
   applyRole(role);
+}
+/** Admin ⇄ tampilan mahasiswa biasa (hanya tampilan; hak akses server tetap milik akun admin) */
+function switchAdminMode(mode){
+  if(!hasAdmin()) return;
+  if(S.quiz&&!leaveQuizOk()) return;
+  const fromTutor=S.role==='tutor';
+  if(fromTutor){ S.role='mahasiswa'; store.set(KEY.role,'mahasiswa'); API.call('role',{method:'POST',body:{role:'mahasiswa'}}).then(r=>API.setToken(r.token)).catch(e=>handleApiError(e)); }
+  if(!fromTutor&&(mode==='admin')===isAdmin()) return;
+  if(S.tg){ tgCancel(); S.tg.kpOpen=null }
+  if(S.konten) S.konten.edit=null;
+  store.set(KEY.adminMode,mode);
+  toast(mode==='admin'?'Tampilan admin aktif.':'Tampilan mahasiswa aktif. Kamu bisa mengumpulkan tugas seperti mahasiswa lain.');
+  renderProfile();
+  const tab=fromTutor?'home':S.tab==='monitor'&&mode!=='admin'?'tugas':(S.tab||'home');
+  renderTab(tab);
 }
 function applyRole(role){
   S.role=role; store.set(KEY.role,role);
@@ -1669,6 +1691,7 @@ document.addEventListener('click',e=>{
   if(d.go==='gate') return showGate();
   if(d.go==='landing') return showLanding();
   if(el.closest('#gate,#landing,#pinDlg')) return;
+  if(d.adminMode) return switchAdminMode(d.adminMode);
   if(d.role) return switchRole(d.role);
   // Pengumpulan tugas
   if(d.kpOpen){ S.tg.kpOpen=d.kpOpen; return viewTugas() }

@@ -885,3 +885,11 @@ tr.me{background:var(--accent-soft) !important}
   .mn-table th:nth-child(5),.mn-table tr:not(.akt-detail) td:nth-child(5){display:none}
   .mn-table .akt-detail td>*{position:sticky;left:14px;width:calc(100vw - 66px);box-sizing:border-box}
 }
+/* Saklar tampilan admin ⇄ mahasiswa (khusus akun admin) */
+.admin-switch{margin-bottom:8px}
+.admin-switch button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.admin-switch svg{width:14px;height:14px}
+.mhs-badge{background:color-mix(in oklab,#16a34a 22%,transparent)!important;color:#4ade80!important}
+.admin-switch{margin-bottom:0}
+.role-switch.three button{flex:1;padding-left:6px;padding-right:6px}
+.role-switch.three{grid-template-columns:repeat(3,1fr)}
