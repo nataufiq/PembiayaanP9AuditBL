@@ -893,3 +893,38 @@ tr.me{background:var(--accent-soft) !important}
 .admin-switch{margin-bottom:0}
 .role-switch.three button{flex:1;padding-left:6px;padding-right:6px}
 .role-switch.three{grid-template-columns:repeat(3,1fr)}
+
+/* =========================================================
+   25. MODE SLIDE (pdf.js) & PRATINJAU DOKUMEN DI TUGAS
+   ========================================================= */
+.slide-stage{--ratio:1.7778;position:relative;width:100%;aspect-ratio:var(--ratio);max-height:78vh;border-radius:var(--r-lg);overflow:hidden;background:#0b1020;border:1px solid var(--line);box-shadow:0 20px 50px -30px rgba(0,0,0,.5);display:grid;place-items:center;user-select:none}
+.slide-stage.sl-fallback{aspect-ratio:auto;height:min(78vh,820px);min-height:420px;background:#525659}
+.slide-stage.sl-fallback iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.sl-canvas{width:100%;height:100%;display:grid;place-items:center}
+.sl-canvas canvas{display:block;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.sl-load{display:flex;align-items:center;gap:10px;color:#cbd5e1;font-size:14px}
+.sl-spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;animation:slspin .8s linear infinite}
+@keyframes slspin{to{transform:rotate(360deg)}}
+.sl-nav{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:rgba(10,16,32,.62);color:#fff;border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(6px);opacity:.0;transition:opacity .2s,background .2s,transform .2s;z-index:2}
+.sl-nav svg{width:22px;height:22px}
+.sl-nav.prev{left:14px}.sl-nav.next{right:14px}.sl-nav.next svg{transform:rotate(180deg)}
+.slide-stage:hover .sl-nav,.sl-nav:focus-visible{opacity:1}
+.sl-nav:hover:not(:disabled){background:var(--accent);transform:translateY(-50%) scale(1.06)}
+.sl-nav:disabled{opacity:0!important;pointer-events:none}
+@media (hover:none){.sl-nav{opacity:.85;width:40px;height:40px}}
+.sl-bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:12px;padding:8px 14px;background:linear-gradient(transparent,rgba(5,10,25,.7));color:#fff;font-size:12px;font-weight:700;opacity:0;transition:opacity .2s}
+.slide-stage:hover .sl-bar,.slide-stage:fullscreen .sl-bar{opacity:1}
+@media (hover:none){.sl-bar{opacity:1}}
+.sl-count{font-family:var(--mono,monospace);white-space:nowrap}
+.sl-prog{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden}
+.sl-prog i{display:block;height:100%;background:var(--accent-2,#f6b92b);transition:width .25s var(--ease)}
+.slide-stage:fullscreen{max-height:none;border-radius:0;border:0;background:#000}
+.dok-frame.is-slides{height:auto;min-height:0;aspect-ratio:16/9.6}
+.doc-prev{position:relative;width:100%;height:min(60vh,560px);border-radius:12px;overflow:hidden;background:#525659;border:1px solid var(--line)}
+.doc-prev iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.kp-live:empty{display:none}
+.kp-live{display:grid;gap:6px}
+.kp-live-lbl{margin:0;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink-2)}
+.kp-live-lbl svg{width:14px;height:14px;color:var(--accent)}
+.kp-live-lbl.warn{color:#b45309}
+.tg-lamp li.lam-prev{display:block}

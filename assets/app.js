@@ -1034,7 +1034,7 @@ function mountPlayer(){
    • Admin   : formulir input/ubah/hapus tugas, susunan kelompok per tugas, lampiran.
    • Dosen   : menu Monitoring (juga tampil untuk admin).
    --------------------------------------------------------- */
-S.tg = {filter:'aktif', edit:null, jenis:'individu', groups:[], lampiran:[], fresh:[], kpOpen:null};
+S.tg = {filter:'aktif', edit:null, jenis:'individu', groups:[], lampiran:[], fresh:[], kpOpen:null, kpPrev:null, lamPrev:null};
 const TZ='Asia/Jakarta';
 /** "Rabu, 10 Desember 2026 · 23.59 WIB" */
 function fmtWIB(ts){
@@ -1079,7 +1079,7 @@ const dlBtn = (url,cls='btn btn-ghost btn-sm') => { const d=dlLink(url); return 
 function lampiranHTML(list){
   if(!list||!list.length) return '';
   return `<ul class="tg-lamp">${list.map(a=>{const href=safeUrl(a.url); if(!href) return ''; const [kind,ic]=linkKind(href);
-    return `<li><a href="${esc(href)}" target="_blank" rel="noopener noreferrer"><span class="cl-ico">${icon(a.jenis==='file'?'paperclip':ic)}</span><span class="cl-txt"><b>${esc(a.nama)}</b><small>${a.jenis==='file'?'File'+(a.ukuran?' · '+fmtSize(a.ukuran):''):esc(kind)}</small></span></a>${(()=>{const d=dlLink(href);return d?`<a class="icon-btn tg-dl" href="${esc(d.href)}" target="_blank" rel="noopener noreferrer" download title="${esc(d.label)}" aria-label="${esc(d.label)}: ${esc(a.nama)}">${icon('download')}</a>`:''})()}</li>`}).join('')}</ul>`;
+    return `<li><a href="${esc(href)}" target="_blank" rel="noopener noreferrer"><span class="cl-ico">${icon(a.jenis==='file'?'paperclip':ic)}</span><span class="cl-txt"><b>${esc(a.nama)}</b><small>${a.jenis==='file'?'File'+(a.ukuran?' · '+fmtSize(a.ukuran):''):esc(kind)}</small></span></a>${prevSrc(href)?`<button type="button" class="icon-btn tg-dl" data-lam-prev="${esc(href)}" title="Lihat isi" aria-label="Lihat isi ${esc(a.nama)}">${icon('book')}</button>`:''}${(()=>{const d=dlLink(href);return d?`<a class="icon-btn tg-dl" href="${esc(d.href)}" target="_blank" rel="noopener noreferrer" download title="${esc(d.label)}" aria-label="${esc(d.label)}: ${esc(a.nama)}">${icon('download')}</a>`:''})()}</li>`}).join('')}</ul>`;
 }
 function groupsHTML(t,highlight){
   return `<div class="tg-groups">${t.kelompok.map(g=>`<div class="tg-group ${highlight&&g.anggota.includes(userKey())?'mine':''}"><b>${esc(g.nama)}</b><span>${g.anggota.map(n=>esc(aktName(n))).join(', ')}</span></div>`).join('')}</div>`;
@@ -1286,13 +1286,21 @@ function subActions(k,judul){
     + dlBtn(k.link)
     : `<a class="btn btn-ghost btn-sm" href="${esc(safeUrl(k.link)||'#')}" target="_blank" rel="noopener noreferrer">${icon('arrow')}Buka di Google Drive</a>` + dlBtn(k.link);
 }
+/** Pratinjau dokumen tersemat (Google Drive / PDF) di dalam kartu */
+function prevSrc(url){
+  const e=driveEmbed(url); if(e) return e.src;
+  try{ const u=new URL(url); if(/\.blob\.vercel-storage\.com$|^test-blob\.local$/.test(u.hostname)&&/\.pdf$/i.test(u.pathname)) return u.toString() }catch(e){}
+  return '';
+}
+const prevFrame = (src,title) => `<div class="doc-prev"><iframe src="${esc(src)}" title="${esc(title)}" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer" loading="lazy"></iframe></div>`;
 function kumpulBox(t){
   const team=myTeam(t);
   if(!team) return isDosen()?'':`<div class="kp-box muted">Pengumpulan tugas ini untuk anggota kelompok.</div>`;
   const k=mySub(t), open=S.tg.kpOpen===t.id, late=Date.now()>t.deadline;
   if(k&&!open) return `<div class="kp-box done ${k.t>t.deadline?'late':''}">
       <div class="kp-head">${icon('check')}<div><b>Sudah dikumpulkan${k.t>t.deadline?' · terlambat':''}</b><small>${k.jenis==='pdf'?'PDF':'Selain PDF'} · ${esc(fmtWaktu(k.t))}${t.jenis==='kelompok'?' · oleh '+esc(k.nama):''}</small>${k.catatan?`<small>Catatan: ${esc(k.catatan)}</small>`:''}</div></div>
-      <div class="kp-acts">${subActions(k,t.judul)}<button class="btn btn-ghost btn-sm" data-kp-open="${t.id}">${icon('pencil')}Ganti / timpa</button><button class="btn btn-ghost btn-sm danger" data-kp-del="${t.id}">${icon('trash')}Batalkan</button></div>
+      ${S.tg.kpPrev===t.id&&prevSrc(k.link)?prevFrame(prevSrc(k.link),'Isi pengumpulan '+t.judul):''}
+      <div class="kp-acts">${prevSrc(k.link)?`<button class="btn btn-ghost btn-sm" data-kp-prev="${t.id}" aria-expanded="${S.tg.kpPrev===t.id}">${icon('book')}${S.tg.kpPrev===t.id?'Tutup isi':'Lihat isi'}</button>`:''}${dlBtn(k.link)}<button class="btn btn-ghost btn-sm" data-kp-open="${t.id}">${icon('pencil')}Ganti / timpa</button><button class="btn btn-ghost btn-sm danger" data-kp-del="${t.id}">${icon('trash')}Batalkan</button></div>
     </div>`;
   if(!open) return `<div class="kp-box"><div class="kp-head">${icon('upload')}<div><b>Belum dikumpulkan</b><small>${late?'Deadline sudah lewat; pengumpulan tetap bisa dikirim dan ditandai terlambat.':'Kumpulkan lewat link Google Drive.'}</small></div></div>
       <div class="kp-acts"><button class="btn btn-primary btn-sm" data-kp-open="${t.id}">${icon('upload')}Kumpulkan tugas</button></div></div>`;
@@ -1305,6 +1313,7 @@ function kumpulBox(t){
     </div>
     <ol class="kp-steps"><li>Unggah file ke Google Drive milikmu.</li><li>Klik kanan file → <b>Bagikan</b> → Akses umum: <b>Siapa saja yang memiliki link</b> (Pelihat).</li><li>Klik <b>Salin link</b>, lalu tempel di bawah.</li></ol>
     <input class="tg-in" name="kpLink" type="url" maxlength="600" required placeholder="https://drive.google.com/file/d/…" value="${k?esc(k.link):''}" aria-label="Link Google Drive">
+    <div class="kp-live" data-kp-live>${k&&prevSrc(k.link)?`<p class="kp-live-lbl">${icon('book')}Pratinjau file — pastikan isinya sudah benar sebelum dikirim</p>${prevFrame(prevSrc(k.link),'Pratinjau')}`:''}</div>
     <input class="tg-in" name="kpCatatan" maxlength="500" placeholder="Catatan untuk dosen (opsional)" value="${k?esc(k.catatan):''}" aria-label="Catatan">
     <p class="kp-hint">Mau memperbarui isi file? Kamu bisa mengganti file di Drive dengan link yang sama, atau kirim link baru di sini untuk menimpa pengumpulan.</p>
     <p class="field-err" role="alert"></p>
@@ -1329,6 +1338,15 @@ async function kumpulDelete(id){
   try{ await API.call('kumpul?tugas='+encodeURIComponent(id),{method:'DELETE'}); const team=myTeam(t)||[]; REMOTE.kumpul=REMOTE.kumpul.filter(k=>!(k.tugas===id&&team.includes(k.nim))); toast('Pengumpulan dibatalkan.'); viewTugas() }
   catch(e){ handleApiError(e) }
 }
+let kpLiveT; document.addEventListener('input',e=>{
+  if(e.target.name!=='kpLink') return;
+  const f=e.target.closest('[data-kp-form]'), box=f&&f.querySelector('[data-kp-live]'); if(!box) return;
+  clearTimeout(kpLiveT); kpLiveT=setTimeout(()=>{
+    const v=e.target.value.trim(), src=prevSrc(v);
+    if(box.dataset.src===src) return; box.dataset.src=src;
+    box.innerHTML=src?`<p class="kp-live-lbl">${icon('book')}Pratinjau file — pastikan isinya sudah benar sebelum dikirim</p>${prevFrame(src,'Pratinjau')}`:(v?`<p class="kp-live-lbl warn">Link belum dikenali sebagai file Google Drive.</p>`:'');
+  },400);
+});
 document.addEventListener('submit',e=>{ const f=e.target.closest('[data-kp-form]'); if(f){ e.preventDefault(); kumpulSubmit(f) } });
 /** Tabel pengumpulan per tugas (Monitoring) */
 /** "2 jam 15 menit", "3 hari 4 jam" */
@@ -1410,11 +1428,13 @@ function driveEmbed(url){
   let u; try{ u=new URL(url) }catch(e){ return null }
   if(!/^(drive|docs)\.google\.com$/.test(u.hostname)) return null;
   let m=u.pathname.match(/\/(document|presentation|spreadsheets)\/d\/([\w-]{10,})/);
-  if(m) return {src:`https://docs.google.com/${m[1]}/d/${m[2]}/preview`,kind:{document:'Google Docs',presentation:'Google Slides',spreadsheets:'Google Sheets'}[m[1]]};
+  if(m) return m[1]==='presentation'
+    ? {src:`https://docs.google.com/presentation/d/${m[2]}/embed?start=false&loop=false&delayms=60000`,kind:'Google Slides',type:'slides',id:m[2]}
+    : {src:`https://docs.google.com/${m[1]}/d/${m[2]}/preview`,kind:{document:'Google Docs',spreadsheets:'Google Sheets'}[m[1]],type:'doc',id:m[2]};
   m=u.pathname.match(/\/folders\/([\w-]{10,})/);
-  if(m) return {src:`https://drive.google.com/embeddedfolderview?id=${m[1]}#grid`,kind:'Folder Drive'};
+  if(m) return {src:`https://drive.google.com/embeddedfolderview?id=${m[1]}#grid`,kind:'Folder Drive',type:'folder',id:m[1]};
   m=u.pathname.match(/\/file\/d\/([\w-]{10,})/); const id=m?m[1]:(u.searchParams.get('id')||'');
-  if(/^[\w-]{10,}$/.test(id)) return {src:`https://drive.google.com/file/d/${id}/preview`,kind:'File Drive'};
+  if(/^[\w-]{10,}$/.test(id)) return {src:`https://drive.google.com/file/d/${id}/preview`,kind:'File Drive',type:'file',id};
   return null;
 }
 const dokOf = no => kontenOf('dokumen',no).map(k=>({...k,emb:driveEmbed(k.url)})).filter(k=>k.emb);
@@ -1447,7 +1467,8 @@ function viewDokTm(){
     <button class="btn-text back" data-act="dback">${icon('back')}Semua bahan kuliah</button>
     <div class="vid-layout">
       <div class="vid-main">
-        <div class="dok-frame" id="dokFrame"><iframe src="${esc(d.emb.src)}" title="${esc(d.judul)}" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe></div>
+        ${d.emb.type==='file'?`<div class="slide-stage" id="dokFrame" data-file="${esc(d.emb.id)}" data-fallback="${esc(d.emb.src)}"></div>`
+          :`<div class="dok-frame ${d.emb.type==='slides'?'is-slides':''}" id="dokFrame"><iframe src="${esc(d.emb.src)}" title="${esc(d.judul)}" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe></div>`}
         <div class="vid-info">
           <p class="eyebrow" style="color:var(--c)">Pertemuan ${no}${tmTitle(no)?' · '+esc(tmTitle(no)):''} · ${esc(d.emb.kind)}</p>
           <h1>${esc(d.judul)}</h1>
@@ -1458,7 +1479,7 @@ function viewDokTm(){
             ${dlBtn(d.url,'btn btn-primary')}
             <a class="btn btn-ghost" href="${esc(safeUrl(d.url)||'#')}" target="_blank" rel="noopener noreferrer">${icon('arrow')}Buka di Google Drive</a>
           </div>
-          <p class="dok-note">Tidak tampil? Bahan mungkin belum dibagikan untuk umum. Gunakan tombol Buka di Google Drive.</p>
+          <p class="dok-note" id="slNote">${d.emb.type==='file'?'Geser slide dengan tombol panah di layar, tombol ← → di keyboard, atau usap ke kiri/kanan.':d.emb.type==='slides'?'Gunakan panah di bawah slide untuk berpindah slide.':'Tidak tampil? Bahan mungkin belum dibagikan untuk umum. Gunakan tombol Buka di Google Drive.'}</p>
         </div>
       </div>
       <aside class="playlist" aria-label="Daftar bahan pertemuan ${no}">
@@ -1469,7 +1490,85 @@ function viewDokTm(){
       </aside>
     </div>
   </section>`);
+  SL.el=null; SL.doc=null;
+  const st=$('#dokFrame.slide-stage'); if(st) initSlides(st);
 }
+
+/* ----- Mode slide (pdf.js): PDF dari Drive ditampilkan per halaman seperti kanvas PPT -----
+   Halaman dirender ke <canvas> sesuai rasio halaman (16:9 untuk slide). Navigasi: tombol panah,
+   tombol ← → di keyboard, atau geser di layar sentuh. Gagal (bukan PDF / belum dibagikan)
+   → kembali ke pratinjau Google Drive biasa. */
+let PDFJS=null;
+async function loadPdfjs(){
+  if(!PDFJS){
+    PDFJS=await import(new URL('assets/vendor/pdfjs/pdf.min.mjs',location.href).href);
+    PDFJS.GlobalWorkerOptions.workerSrc=new URL('assets/vendor/pdfjs/pdf.worker.min.mjs',location.href).href;
+  }
+  return PDFJS;
+}
+const PDF_CACHE=new Map();   // id file → Promise<PDFDocumentProxy>
+const SL={doc:null,page:1,total:0,el:null,id:'',task:null};
+function pdfDoc(id){
+  if(!PDF_CACHE.has(id)) PDF_CACHE.set(id,loadPdfjs().then(lib=>lib.getDocument({url:'api/drivepdf?id='+encodeURIComponent(id),httpHeaders:{Authorization:'Bearer '+API.token},disableRange:true,disableStream:true,isEvalSupported:false}).promise).catch(e=>{ PDF_CACHE.delete(id); throw e }));
+  return PDF_CACHE.get(id);
+}
+async function initSlides(el){
+  const id=el.dataset.file, fallback=el.dataset.fallback;
+  SL.el=el; SL.id=id; SL.doc=null;
+  el.innerHTML=`<div class="sl-load"><span class="sl-spin"></span>Menyiapkan slide…</div>`;
+  try{
+    if(!API.online) throw new Error('offline');
+    const doc=await pdfDoc(id);
+    if(SL.el!==el) return;                       // pengguna sudah pindah halaman
+    SL.doc=doc; SL.total=doc.numPages; SL.page=Math.min(Math.max(1,+(el.dataset.page||1)),doc.numPages);
+    el.classList.add('sl-ready');
+    el.innerHTML=`<div class="sl-canvas"><canvas aria-label="Slide"></canvas></div>
+      <button class="sl-nav prev" data-sl="-1" aria-label="Slide sebelumnya">${icon('back')}</button>
+      <button class="sl-nav next" data-sl="1" aria-label="Slide berikutnya">${icon('back')}</button>
+      <div class="sl-bar"><span class="sl-count" aria-live="polite"></span><div class="sl-prog"><i></i></div></div>`;
+    bindSwipe(el); await renderSlide();
+  }catch(e){
+    if(SL.el!==el) return;
+    el.classList.remove('sl-ready'); el.classList.add('sl-fallback');
+    el.innerHTML=`<iframe src="${esc(fallback)}" title="Pratinjau Google Drive" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe>`;
+    const n=$('#slNote'); if(n) n.textContent='Mode slide hanya untuk file PDF yang dibagikan "Siapa saja yang memiliki link". File ini ditampilkan dengan pratinjau Google Drive.';
+  }
+}
+async function renderSlide(){
+  const el=SL.el; if(!el||!SL.doc||!el.isConnected) return;
+  const page=await SL.doc.getPage(SL.page), box=el.querySelector('.sl-canvas'), cv=box.querySelector('canvas');
+  const vp1=page.getViewport({scale:1}), ratio=vp1.width/vp1.height;
+  el.style.setProperty('--ratio',ratio);
+  const full=document.fullscreenElement===el;
+  const maxW=box.clientWidth||el.clientWidth, maxH=full?window.innerHeight-60:Math.min(window.innerHeight*.78,900);
+  let w=maxW, h=w/ratio; if(h>maxH){ h=maxH; w=h*ratio }
+  const dpr=Math.min(window.devicePixelRatio||1,2), vp=page.getViewport({scale:(w/vp1.width)*dpr});
+  if(SL.task) SL.task.cancel();
+  const off=document.createElement('canvas'); off.width=Math.floor(vp.width); off.height=Math.floor(vp.height);
+  SL.task=page.render({canvasContext:off.getContext('2d'),viewport:vp});
+  try{ await SL.task.promise }catch(e){ return } finally{ SL.task=null }
+  cv.width=off.width; cv.height=off.height; cv.style.width=w+'px'; cv.style.height=h+'px';
+  cv.getContext('2d').drawImage(off,0,0);
+  el.querySelector('.sl-count').textContent=`${SL.page} / ${SL.total}`;
+  el.querySelector('.sl-prog i').style.width=(SL.page/SL.total*100)+'%';
+  el.querySelector('.sl-nav.prev').disabled=SL.page<=1; el.querySelector('.sl-nav.next').disabled=SL.page>=SL.total;
+  el.dataset.page=SL.page;
+  if(SL.page<SL.total) SL.doc.getPage(SL.page+1).catch(()=>{});   // siapkan halaman berikutnya
+}
+function slideGo(step){ if(!SL.doc) return; const p=Math.min(SL.total,Math.max(1,SL.page+step)); if(p===SL.page) return; SL.page=p; renderSlide() }
+function bindSwipe(el){
+  let x0=null;
+  el.addEventListener('touchstart',e=>{ x0=e.touches[0].clientX },{passive:true});
+  el.addEventListener('touchend',e=>{ if(x0==null) return; const dx=e.changedTouches[0].clientX-x0; x0=null; if(Math.abs(dx)>45) slideGo(dx<0?1:-1) });
+}
+document.addEventListener('keydown',e=>{
+  if(!SL.doc||!SL.el||!SL.el.isConnected||/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||'')) return;
+  if(['ArrowRight','PageDown',' '].includes(e.key)){ e.preventDefault(); slideGo(1) }
+  else if(['ArrowLeft','PageUp'].includes(e.key)){ e.preventDefault(); slideGo(-1) }
+  else if(e.key==='Home'){ SL.page=1; renderSlide() } else if(e.key==='End'){ SL.page=SL.total; renderSlide() }
+});
+let slResize; window.addEventListener('resize',()=>{ clearTimeout(slResize); slResize=setTimeout(renderSlide,150) });
+document.addEventListener('fullscreenchange',()=>setTimeout(renderSlide,60));
 
 /* M9. PANEL ADMIN KONTEN — video rekaman (menu Video) & materi inti (menu Ringkasan)
    Disimpan di tabel `konten` lewat /api/konten. Hanya link yang disimpan. */
@@ -1694,6 +1793,8 @@ document.addEventListener('click',e=>{
   if(d.adminMode) return switchAdminMode(d.adminMode);
   if(d.role) return switchRole(d.role);
   // Pengumpulan tugas
+  if(d.kpPrev){ S.tg.kpPrev=S.tg.kpPrev===d.kpPrev?null:d.kpPrev; return viewTugas() }
+  if(d.lamPrev){ const li=el.closest('li'), open=li.nextElementSibling&&li.nextElementSibling.classList.contains('lam-prev'); $$('.lam-prev').forEach(x=>x.remove()); if(!open){ li.insertAdjacentHTML('afterend',`<li class="lam-prev">${prevFrame(prevSrc(d.lamPrev),'Lampiran')}</li>`) } return }
   if(d.kpOpen){ S.tg.kpOpen=d.kpOpen; return viewTugas() }
   if(d.kpClose){ S.tg.kpOpen=null; return viewTugas() }
   if(d.kpDel) return kumpulDelete(d.kpDel);
@@ -1714,6 +1815,7 @@ document.addEventListener('click',e=>{
   if(d.dtm){ if(!leaveQuizOk()) return; setNav('dok'); S.dok={tm:+d.dtm,idx:+(d.didx||0)}; return viewDokTm() }
   if(d.didx!==undefined&&S.dok.tm){ S.dok.idx=+d.didx; return viewDokTm() }
   if(d.act==='dfull'){ const f=$('#dokFrame'); if(f){ (f.requestFullscreen||f.webkitRequestFullscreen||(()=>{})).call(f) } return }
+  if(d.sl){ return slideGo(+d.sl) }
   if(d.vtm){ if(!leaveQuizOk()) return; setNav('video'); S.video={tm:+d.vtm,idx:+(d.vidx||0),play:false}; return viewVideoTm() }
   if(d.vidx!==undefined&&S.video.tm){ S.video.idx=+d.vidx; S.video.play=true; return viewVideoTm() }
   if(d.vplay!==undefined){ S.video.play=true; return mountPlayer() }

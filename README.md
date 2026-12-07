@@ -103,6 +103,8 @@ Menu **Bahan Kuliah** menampilkan slide, modul, atau dokumen per pertemuan langs
 2. Klik kanan → **Bagikan** → Akses umum: **Siapa saja yang memiliki link** (Pelihat) → **Salin link**.
 3. Di website, masuk sebagai admin → menu **Bahan Kuliah** → pilih pertemuan, isi judul, tempel link, lalu **Tambahkan**.
 
+**Mode slide:** file **PDF** di Drive ditampilkan per halaman seperti kanvas PowerPoint, dengan tombol panah, tombol ← → di keyboard, atau usap di HP (tanpa scroll). Simpan slide sebagai PDF (PowerPoint → File → Save As → PDF) lalu unggah ke Drive. Link **Google Slides** juga tampil per slide dengan panah bawaan Google. Jenis file lain (Word, folder, dsb.) tetap memakai pratinjau Google Drive biasa. Pengolah PDF (pdf.js, lisensi Apache 2.0) ada di `assets/vendor/pdfjs/`, dan file PDF diambilkan oleh `api/drivepdf.js`.
+
 Semua pengguna (termasuk dosen) mendapat notifikasi dan bisa membaca bahan tersebut, dengan tombol **Layar penuh**, **Unduh**, dan **Buka di Google Drive**.
 
 Tombol **Unduh** juga ada di lampiran tugas dan di pengumpulan mahasiswa: file Drive diunduh langsung, Google Docs/Slides/Sheets diunduh sebagai Word/PowerPoint/Excel, dan folder Drive dibuka agar bisa diunduh sebagai ZIP. Unduhan hanya berhasil bila file dibagikan "Siapa saja yang memiliki link". Bahan bisa diubah atau dihapus dari tabel di panel yang sama. Hanya link yang disimpan, jadi tidak memakan kuota database atau Vercel.
